@@ -1,0 +1,56 @@
+# Especificacao XcodeGen do app iOS. Gera o .xcodeproj com:
+#   xcodegen generate
+# O SwiftPM (Package.swift) compila o codigo compartilhado no macOS; este projeto
+# produz o aplicativo iOS de verdade (UIKit), que o SwiftPM nao faz.
+name: 2D-Games-Swift-iOS
+options:
+  bundleIdPrefix: com.silvanomalfatti.sgames2d
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  # O motor, como biblioteca estatica: linka direto no app
+  SGames2D:
+    type: library.static
+    platform: iOS
+    sources:
+      - Sources/SGames2D
+
+  # O jogo, como aplicativo iOS. main.swift nao existe: a entrada e o
+  # @main AppDelegate. As cenas (Sources/Game) e o app (Sources/AppiOS) compilam
+  # juntos no modulo do app; os recursos entram como referencias de pasta.
+  Games2D:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/Game
+        excludes:
+          - Resources
+      - path: Sources/AppiOS
+      - path: Sources/Game/Resources/Images
+        type: folder
+        buildPhase: resources
+      - path: Sources/Game/Resources/Sounds
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: SGames2D
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_NAME: Games2D
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # Tela cheia sem storyboard: launch screen gerada, paisagem, sem status bar
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UIStatusBarHidden: "YES"
+        INFOPLIST_KEY_UIRequiresFullScreen: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
