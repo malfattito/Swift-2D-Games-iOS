@@ -262,4 +262,30 @@ public final class SGEngine
 	{
 		executing = false
 	}
+
+	/***********************************************************
+	*Name: quit
+	*Description: encerra o jogo pelo botao SAIR. No desktop basta parar o laco
+	*             (o processo termina junto); no iOS o app continua vivo com o
+	*             ultimo quadro congelado, entao o processo e encerrado de fato.
+	*             O iOS nao oferece um "fechar aplicativo" publico e a Apple
+	*             desencoraja botoes de sair, mas e o comportamento pedido pelo
+	*             menu. O pequeno atraso deixa o som do clique terminar.
+	*Parameters: none
+	*Return: none
+	************************************************************/
+	public func quit()
+	{
+		finish()
+
+		#if os(iOS)
+		accelerometer.stop()
+		gyroscope.stop()
+
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.3)
+		{
+			exit(0)
+		}
+		#endif
+	}
 }

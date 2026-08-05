@@ -44,12 +44,18 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 
 ## Controles do jogo (design iOS)
 - Menu e telas auxiliares: **toque** (a mira segue o dedo; o toque seleciona/volta).
-- `CenaGame`: **acelerômetro** inclina para mover o avião; **tocar atira**; dois
-  dedos voltam ao menu; um toque reinicia no game over.
+- O botão `btn_exit` do menu encerra o **aplicativo** (`SGEngine.quit()`: para o
+  laço e, no iOS, os sensores e o processo — `finish()` sozinho só congelaria o
+  último quadro, já que o iOS não fecha o app ao fim do laço).
+- `CenaGame`: **acelerômetro** inclina para mover o avião; **tocar atira**; um
+  toque reinicia no game over. Só o **botão de encerrar**
+  (`btn_exit`, canto superior esquerdo) volta ao menu; o dedo sobre ele não atira,
+  e o HUD de vidas foi deslocado para a direita para não sobrepor.
 - O mapeamento acelerômetro→movimento está em `CenaGame.trataEventos()` com uma
-  constante `sensibilidade`; os **sinais dos eixos** podem precisar de ajuste
-  conforme LandscapeLeft/Right (só dá para calibrar num aparelho real — o
-  simulador não gera dados de acelerômetro).
+  constante `sensibilidade` e os fatores `sinalX`/`sinalY`; o horizontal está
+  invertido (`sinalX = -1`) para acompanhar a inclinação. Os sinais podem precisar
+  de novo ajuste conforme LandscapeLeft/Right (só dá para calibrar num aparelho
+  real — o simulador não gera dados de acelerômetro).
 
 ## Push para o GitHub
 Requer autenticação do usuário (keychain/PAT ou SSH); o ambiente do Claude não

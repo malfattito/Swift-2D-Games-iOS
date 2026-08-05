@@ -91,7 +91,7 @@ final class CenaMenu: SGLevel
 				case 0: irParaCena(.game); return
 				case 1: irParaCena(.controles); return
 				case 2: irParaCena(.creditos); return
-				default: gameManager?.finish()
+				default: gameManager?.quit(); return
 				}
 			}
 		}

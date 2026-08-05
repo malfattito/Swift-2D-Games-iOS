@@ -9,6 +9,7 @@ final class CenaGame: SGLevel
 {
 	//DECLARA OS OBJETOS VISUAIS DA CENA
 	private var aviao: SGSprite?
+	private var botaoSair: SGSprite?
 	private var layer: SGOrthoLayer?
 	private var vetInimigos: [SGSprite] = []
 	private var vetTiros: [SGSprite] = []
@@ -26,6 +27,7 @@ final class CenaGame: SGLevel
 	private var shot: SGSoundEffect?
 	private var boom: SGSoundEffect?
 	private var hit: SGSoundEffect?
+	private var click: SGSoundEffect?
 
 	override func initScene()
 	{
@@ -37,6 +39,7 @@ final class CenaGame: SGLevel
 		shot = SGSoundManager.loadSoundEffect(Resources.sound("SHOT", "wav"))
 		boom = SGSoundManager.loadSoundEffect(Resources.sound("boom", "wav"))
 		hit = SGSoundManager.loadSoundEffect(Resources.sound("hit", "wav"))
+		click = SGSoundManager.loadSoundEffect(Resources.sound("click", "wav"))
 
 		//CARREGA A MUSICA DO JOGO
 		musica = SGSoundManager.loadMusic(Resources.sound("DangerZone", "mp3"))
@@ -90,7 +93,21 @@ final class CenaGame: SGLevel
 		                              vetCores, SGVector2D(32, 32), true)
 		camada.setSpeed(SGVector2D(0, 10))
 		layer = camada
+
+		//BOTAO DE ENCERRAR NO CANTO SUPERIOR ESQUERDO: DUAS ANIMACOES DE UM
+		//QUADRO (NORMAL E DESTACADO), COMO OS BOTOES DO MENU. CRIADO POR ULTIMO
+		//PARA FICAR POR CIMA DOS DEMAIS SPRITES
+		let sair = createSprite(Resources.image("btn_exit"), 2, 1)
+		sair.addAnimation(1, true, 0)
+		sair.addAnimation(1, true, 1)
+		sair.zoom.setXY(0.25, 0.25)
+		sair.position.setXY(margemBotao + Double(sair.frameWidth) * sair.zoom.getX() / 2,
+		                    margemBotao + Double(sair.frameHeight) * sair.zoom.getY() / 2)
+		botaoSair = sair
 	}
+
+	//MARGEM DO BOTAO DE ENCERRAR ATE O CANTO DA TELA
+	private let margemBotao = 20.0
 
 	private func configuraPontos()
 	{
@@ -114,7 +131,8 @@ final class CenaGame: SGLevel
 		guard let window = gameManager?.windowManager else { return }
 		let amarelo = CGColor(red: 1, green: 1, blue: 0, alpha: 1)
 
-		window.drawString("VIDAS: \(totalVidas)", 50, 50, size: 24, color: amarelo)
+		//AS VIDAS FICAM A DIREITA DO BOTAO DE ENCERRAR, PARA NAO SOBREPOR
+		window.drawString("VIDAS: \(totalVidas)", 210, 50, size: 24, color: amarelo)
 		window.drawString(pontosStr, 650, 50, size: 24, color: amarelo)
 
 		//A MENSAGEM PRECISA SER ESCRITA AQUI: O QUE E DESENHADO EM execute()
@@ -126,6 +144,19 @@ final class CenaGame: SGLevel
 	}
 
 	private func testaGameOver() -> Bool { return gameOver }
+
+	//O PONTO CAI DENTRO DA CAIXA DO BOTAO DE ENCERRAR? (CENTRO EM position,
+	//MEIA-EXTENSAO PELO TAMANHO DO QUADRO VEZES O ZOOM)
+	private func sobreBotaoSair(_ ponto: SGVector2D) -> Bool
+	{
+		guard let botao = botaoSair else { return false }
+
+		let halfW = abs(Double(botao.frameWidth) * botao.zoom.getX()) / 2.0
+		let halfH = abs(Double(botao.frameHeight) * botao.zoom.getY()) / 2.0
+
+		return abs(ponto.getX() - botao.position.getX()) < halfW &&
+		       abs(ponto.getY() - botao.position.getY()) < halfH
+	}
 
 	private func testaJogadorAtingido()
 	{
@@ -360,9 +391,17 @@ final class CenaGame: SGLevel
 		guard let engine = gameManager else { return }
 		let touch = engine.touchScreen
 
-		//DOIS DEDOS VOLTAM AO MENU
-		if touch.twoFingerTapped()
+		//DESTACA O BOTAO DE ENCERRAR ENQUANTO O DEDO ESTA SOBRE ELE
+		let dedoNoBotao = touch.isTouching() && sobreBotaoSair(touch.getPosition())
+		botaoSair?.setCurrentAnimation(dedoNoBotao ? 1 : 0)
+
+		//SOMENTE O TOQUE SOBRE O BOTAO DE ENCERRAR (CANTO SUPERIOR ESQUERDO)
+		//VOLTA AO MENU
+		let tocouBotaoSair = touch.tapped() && sobreBotaoSair(touch.getTapPosition())
+
+		if tocouBotaoSair
 		{
+			click?.play()
 			musica?.stop()
 			effect?.stop()
 			irParaCena(.menu)
@@ -409,8 +448,9 @@ final class CenaGame: SGLevel
 		let touch = engine.touchScreen
 		let accel = engine.accelerometer
 
-		//TOCAR A TELA ATIRA (a cadencia e limitada pelo intervalo do tiro)
-		if touch.isTouching()
+		//TOCAR A TELA ATIRA (a cadencia e limitada pelo intervalo do tiro).
+		//O DEDO SOBRE O BOTAO DE ENCERRAR NAO ATIRA
+		if touch.isTouching() && !sobreBotaoSair(touch.getPosition())
 		{
 			criaTiro(Int(aviao.position.getX()),
 			         Int(aviao.position.getY() - Double(aviao.frameHeight) / 2 - 16))
@@ -418,12 +458,15 @@ final class CenaGame: SGLevel
 
 		//INCLINAR O APARELHO MOVE O AVIAO. Em paisagem, o eixo Y do acelerometro
 		//vira horizontal e o X vira vertical; a zona morta evita deriva com o
-		//aparelho parado. Os SINAIS podem precisar de ajuste conforme a orientacao
-		//real (LandscapeLeft/Right) - basta inverter os fatores abaixo.
+		//aparelho parado. Os SINAIS calibram a orientacao real: o eixo Y do
+		//acelerometro cresce para o lado oposto ao movimento esperado na tela,
+		//entao o horizontal entra invertido (sinalX = -1).
 		let sensibilidade = 60.0
 		let zonaMorta = 0.05
-		let tiltX = abs(accel.getY()) > zonaMorta ? accel.getY() : 0
-		let tiltY = abs(accel.getX()) > zonaMorta ? accel.getX() : 0
+		let sinalX = -1.0
+		let sinalY = 1.0
+		let tiltX = abs(accel.getY()) > zonaMorta ? accel.getY() * sinalX : 0
+		let tiltY = abs(accel.getX()) > zonaMorta ? accel.getX() * sinalY : 0
 
 		aviao.position.setX(aviao.position.getX() + tiltX * sensibilidade)
 		aviao.position.setY(aviao.position.getY() - tiltY * sensibilidade)
