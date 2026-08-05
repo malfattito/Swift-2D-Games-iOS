@@ -15,11 +15,19 @@ final class CenaControles: SGLevel
 
 		guard let window = gameManager?.windowManager else { return }
 
-		//CRIA O SPRITE NO CENTRO DA TELA
+		//A AREA DE DESENHO E A TELA DO APARELHO: A ARTE NASCE EM PROPORCAO DELA,
+		//NUNCA COM ZOOM FIXO
+		let largura = Double(window.getResolutionWidth())
+		let altura = Double(window.getResolutionHeight())
+
+		//CRIA O SPRITE NO CENTRO DA TELA. O ZOOM E O MENOR ENTRE O QUE CABE NA
+		//LARGURA E O QUE CABE NA ALTURA (95% de cada uma), ENTAO A ARTE APARECE
+		//INTEIRA E COM A MESMA PROPORCAO EM QUALQUER IPHONE
 		let arte = createSprite(Resources.image("controls"), 1, 1)
-		arte.zoom.setXY(0.5, 0.5)
-		arte.position.setX(Double(window.width) / 2)
-		arte.position.setY(Double(window.height) / 2)
+		let zoom = min(largura * 0.95 / Double(arte.frameWidth),
+		               altura * 0.95 / Double(arte.frameHeight))
+		arte.zoom.setXY(zoom, zoom)
+		arte.position.setXY(largura / 2, altura / 2)
 		sprite = arte
 	}
 

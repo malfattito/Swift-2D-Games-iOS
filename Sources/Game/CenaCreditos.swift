@@ -15,11 +15,19 @@ final class CenaCreditos: SGLevel
 
 		guard let window = gameManager?.windowManager else { return }
 
-		//CRIA O SPRITE ABAIXO DA TELA E O MANDA SUBIR ATE SUMIR NO TOPO
+		//A AREA DE DESENHO E A TELA DO APARELHO: A ARTE NASCE EM PROPORCAO DELA,
+		//NUNCA COM ZOOM FIXO
+		let largura = Double(window.getResolutionWidth())
+		let altura = Double(window.getResolutionHeight())
+
+		//CRIA O SPRITE ABAIXO DA TELA E O MANDA SUBIR ATE SUMIR NO TOPO. AQUI O
+		//ZOOM SO PRECISA CABER NA LARGURA (90% dela) — A ALTURA E PERCORRIDA
+		//PELA ROLAGEM
 		let arte = createSprite(Resources.image("spr_credits"), 1, 1)
-		arte.zoom.setXY(0.5, 0.5)
-		arte.position.setX(Double(window.width) / 2)
-		arte.position.setY(Double(window.height) + Double(arte.frameHeight) / 2 * arte.zoom.getY())
+		let zoom = largura * 0.9 / Double(arte.frameWidth)
+		arte.zoom.setXY(zoom, zoom)
+		arte.position.setX(largura / 2)
+		arte.position.setY(altura + Double(arte.frameHeight) / 2 * arte.zoom.getY())
 		arte.moveTo(8000, SGVector2D(arte.position.getX(),
 		                             -Double(arte.frameHeight) / 2 * arte.zoom.getY()))
 		sprite = arte
