@@ -27,8 +27,28 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   y-down), `drawString` (CoreText, fonte cacheada), `presentFrame`, `savePNG`.
   Publica o quadro pronto via o protocolo `SGRenderSurface`.
 - `SGSurface+iOS.swift` (`#if os(iOS)`) — `UIView` layer-hosting: mostra o quadro
-  em `CALayer` (escala na GPU, `magnificationFilter = .nearest`, letterbox por
-  `contentsGravity`) e reconhece os gestos (UIKit), alimentando a `SGTouchScreen`.
+  em `CALayer` (escala na GPU, `magnificationFilter = .nearest`) e reconhece os
+  gestos (UIKit), alimentando a `SGTouchScreen`.
+
+## Sem resolução fixa no iOS: o back buffer é a tela
+- **Não existe resolução de jogo** (não há mais 800x600). O back buffer nasce do
+  tamanho da `SGSurfaceView` — a tela inteira, em **pontos** — então o quadro
+  ocupa a tela toda: sem letterbox, sem barras, sem corte. Em pontos (e não em
+  pixels nativos) porque o back buffer é desenhado na CPU; a `CALayer` amplia até
+  a resolução nativa na GPU com filtro nearest (mantém o visual de pixel art).
+- Como o back buffer tem o tamanho da view, **coordenada de toque = coordenada do
+  back buffer**: `toBackBuffer` é identidade e não há fator de escala nos gestos.
+- Fluxo: `GameViewController` só cria o motor no **primeiro `viewDidLayoutSubviews`**
+  com área válida (é aí que os bounds já são os definitivos, em paisagem) e liga
+  `surface.onResize` → `windowManager.requestResolution(w,h)`. A troca do back
+  buffer é aplicada por `applyPendingResolution()` no início de `SGEngine.update()`,
+  entre dois quadros, nunca no meio de um (a thread do laço é quem desenha).
+- **Consequência para as cenas:** nenhuma cena pode usar coordenada fixa. Tudo é
+  proporcional a `getResolutionWidth()/getResolutionHeight()`, inclusive os
+  **zooms** dos sprites (`min(fração da largura, fração da altura)`) e o corpo
+  das letras. Para centralizar texto use `SGWindowManager.stringWidth`.
+  Atenção: `createSprite(img, 2, 1)` fatia em **2 linhas x 1 coluna** — os botões
+  têm quadro 615x135 (largo e baixo), não 307x271.
 - Entrada iOS-nativa (sem mouse/teclado): `SGTouchScreen` (posição, dedo
   pressionado, toque curto, toque de 2 dedos, toque longo, arrasto, pinça),
   `SGAccelerometer`, `SGGyroscope` (CoreMotion; no-op fora do iOS).
@@ -50,7 +70,9 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 - `CenaGame`: **acelerômetro** inclina para mover o avião; **tocar atira**; um
   toque reinicia no game over. Só o **botão de encerrar**
   (`btn_exit`, canto superior esquerdo) volta ao menu; o dedo sobre ele não atira,
-  e o HUD de vidas foi deslocado para a direita para não sobrepor.
+  e o HUD de vidas fica à direita dele para não sobrepor. O botão, o HUD, a
+  posição inicial do avião e o surgimento dos inimigos são todos proporcionais à
+  tela; a `sensibilidade` do acelerômetro também (7,5% da largura por quadro).
 - O mapeamento acelerômetro→movimento está em `CenaGame.trataEventos()` com uma
   constante `sensibilidade` e os fatores `sinalX`/`sinalY`; o horizontal está
   invertido (`sinalX = -1`) para acompanhar a inclinação. Os sinais podem precisar

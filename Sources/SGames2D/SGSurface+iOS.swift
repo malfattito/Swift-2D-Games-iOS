@@ -1,11 +1,16 @@
 /***********************************************************************
 *Name: SGSurfaceView (iOS)
-*Description: the iOS render surface. Hosts the finished frame in a CALayer the
-*             compositor scales (GPU), letterboxing with nearest filtering (sharp
-*             pixel art). Recognises the touch gestures (UIKit) and feeds them to
-*             the engine's SGTouchScreen in back buffer coordinates: raw position
-*             and finger-down state, plus tap, two-finger tap, long press, drag
-*             and pinch.
+*Description: the iOS render surface. There is NO fixed game resolution here:
+*             the back buffer is always the whole screen. The view reports its
+*             own size (in points) through onResize and the engine rebuilds the
+*             back buffer to match, so the frame fills the view edge to edge -
+*             no letterbox, no black bars, nothing cropped. The finished frame
+*             lives in a CALayer the compositor scales to the device pixels with
+*             nearest filtering (sharp pixel art). The view also recognises the
+*             touch gestures (UIKit) and feeds them to the engine's
+*             SGTouchScreen: raw position and finger-down state, plus tap,
+*             two-finger tap, long press, drag and pinch. Because the back
+*             buffer matches the view, touch coordinates need no conversion.
 *Author: Silvano Malfatti
 ************************************************************************/
 
@@ -17,14 +22,15 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 {
 	public weak var touchScreen: SGTouchScreen?
 
-	private let gameWidth: Int
-	private let gameHeight: Int
-	private let displayLayer = CALayer()
+	//Avisa o tamanho da area de desenho (em pontos) a cada layout. O host liga
+	//isto ao windowManager, que refaz o back buffer no tamanho da tela.
+	public var onResize: ((Int, Int) -> Void)?
 
-	public init(frame: CGRect, gameWidth: Int, gameHeight: Int)
+	private let displayLayer = CALayer()
+	private var lastReportedSize = CGSize.zero
+
+	public override init(frame: CGRect)
 	{
-		self.gameWidth = gameWidth
-		self.gameHeight = gameHeight
 		super.init(frame: frame)
 
 		backgroundColor = .black
@@ -46,13 +52,30 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		fatalError("SGSurfaceView: init(coder:) nao suportado")
 	}
 
+	//Tamanho do back buffer: a area de desenho inteira, em pontos. Em pontos (e
+	//nao em pixels de tela) porque o back buffer e desenhado na CPU; a camada
+	//amplia ate a resolucao nativa na GPU, mantendo o visual de pixel art.
+	public var backBufferSize: (width: Int, height: Int)
+	{
+		return (max(1, Int(bounds.width.rounded())), max(1, Int(bounds.height.rounded())))
+	}
+
 	public override func layoutSubviews()
 	{
 		super.layoutSubviews()
+
 		CATransaction.begin()
 		CATransaction.setDisableActions(true)
-		displayLayer.frame = contentRect()
+		displayLayer.frame = bounds   //o quadro ocupa a tela inteira
 		CATransaction.commit()
+
+		//So avisa quando o tamanho muda de fato (layout roda varias vezes)
+		if bounds.size != lastReportedSize
+		{
+			lastReportedSize = bounds.size
+			let size = backBufferSize
+			onResize?(size.width, size.height)
+		}
 	}
 
 	// ---- exibicao -----------------------------------------------------------
@@ -67,35 +90,11 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 
 	// ---- geometria ----------------------------------------------------------
 
-	private func contentRect() -> CGRect
-	{
-		guard gameWidth > 0, gameHeight > 0 else { return bounds }
-
-		let resW = CGFloat(gameWidth)
-		let resH = CGFloat(gameHeight)
-		let scale = min(bounds.width / resW, bounds.height / resH)
-		let w = resW * scale
-		let h = resH * scale
-
-		return CGRect(x: (bounds.width - w) / 2, y: (bounds.height - h) / 2, width: w, height: h)
-	}
-
+	//O back buffer TEM o tamanho da view, entao um ponto da view ja e um ponto
+	//do back buffer: nao ha escala nem deslocamento de letterbox para desfazer
 	private func toBackBuffer(_ point: CGPoint) -> CGPoint
 	{
-		let rect = contentRect()
-		guard rect.width > 0, rect.height > 0 else { return point }
-
-		let scaleX = CGFloat(gameWidth) / rect.width
-		let scaleY = CGFloat(gameHeight) / rect.height
-		return CGPoint(x: (point.x - rect.minX) * scaleX, y: (point.y - rect.minY) * scaleY)
-	}
-
-	//Fator de conversao de um deslocamento (view -> back buffer), uniforme nos
-	//dois eixos porque a escala do letterbox preserva a proporcao
-	private func backBufferScale() -> CGFloat
-	{
-		let rect = contentRect()
-		return rect.width > 0 ? CGFloat(gameWidth) / rect.width : 1
+		return point
 	}
 
 	// ---- gestos -------------------------------------------------------------
@@ -155,12 +154,11 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 	{
 		let p = toBackBuffer(g.location(in: self))
 		let t = g.translation(in: self)
-		let scale = backBufferScale()
 		g.setTranslation(.zero, in: self)   //delta incremental por chamada
 
 		let active = (g.state == .began || g.state == .changed)
 		touchScreen?.onDrag(Double(p.x), Double(p.y),
-		                    Double(t.x * scale), Double(t.y * scale), active: active)
+		                    Double(t.x), Double(t.y), active: active)
 	}
 
 	@objc private func handlePinch(_ g: UIPinchGestureRecognizer)

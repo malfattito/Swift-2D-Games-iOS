@@ -50,6 +50,11 @@ public final class SGWindowManager
 	//chamada aloca a cada quadro no HUD. So a thread do laco chama drawString.
 	private var fontCache: [String: CTFont] = [:]
 
+	//Resolucao pedida pela superficie (thread principal) e ainda nao aplicada. O
+	//back buffer so pode ser trocado pela thread do laco, entre dois quadros.
+	private var pendingSize: (width: Int, height: Int)?
+	private let sizeLock = NSLock()
+
 	/***********************************************************
 	*Name: SGWindowManager
 	*Description: constructor. In offscreen mode no surface is needed; only the
@@ -105,6 +110,49 @@ public final class SGWindowManager
 		self.width = width
 		self.height = height
 		context = SGWindowManager.makeContext(width, height)
+	}
+
+	/***********************************************************
+	*Name: requestResolution
+	*Description: asks for a new back buffer size from another thread (the
+	*             surface, on the main thread, reporting its own size). The swap
+	*             itself happens in applyPendingResolution, between two frames,
+	*             because the loop thread draws into the context.
+	*Parameters: Int, Int
+	*Return: none
+	************************************************************/
+	public func requestResolution(_ width: Int, _ height: Int)
+	{
+		sizeLock.lock()
+		pendingSize = (width, height)
+		sizeLock.unlock()
+	}
+
+	/***********************************************************
+	*Name: applyPendingResolution
+	*Description: applies a pending size change. Called by the loop at the start
+	*             of the frame, so the scene always sees a stable resolution
+	*             while it runs.
+	*Parameters: none
+	*Return: Bool (true when the back buffer was actually rebuilt)
+	************************************************************/
+	@discardableResult
+	public func applyPendingResolution() -> Bool
+	{
+		sizeLock.lock()
+		let pending = pendingSize
+		pendingSize = nil
+		sizeLock.unlock()
+
+		guard let size = pending, size.width > 0, size.height > 0,
+		      size.width != width || size.height != height
+		else
+		{
+			return false
+		}
+
+		setResolution(size.width, size.height)
+		return true
 	}
 
 	/***********************************************************
@@ -229,5 +277,23 @@ public final class SGWindowManager
 		context.textPosition = .zero
 		CTLineDraw(line, context)
 		context.restoreGState()
+	}
+
+	/***********************************************************
+	*Name: stringWidth
+	*Description: width in pixels the same text would occupy in drawString. Lets
+	*             a scene centre a message without assuming a fixed resolution.
+	*Parameters: String, CGFloat, Bool
+	*Return: Double
+	************************************************************/
+	public func stringWidth(_ text: String, size: CGFloat, bold: Bool = true) -> Double
+	{
+		let font = cachedFont(bold ? "Helvetica-Bold" : "Helvetica", size)
+		let attributes: [NSAttributedString.Key: Any] = [
+			.init(kCTFontAttributeName as String): font
+		]
+		let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+
+		return CTLineGetTypographicBounds(line, nil, nil, nil)
 	}
 }

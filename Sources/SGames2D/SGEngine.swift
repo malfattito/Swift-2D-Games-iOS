@@ -139,6 +139,10 @@ public final class SGEngine
 	************************************************************/
 	private func update()
 	{
+		//A SUPERFICIE MANDA O TAMANHO DELA (no iOS, a tela inteira). A TROCA DO
+		//BACK BUFFER ACONTECE AQUI, ENTRE DOIS QUADROS, NUNCA NO MEIO DE UM
+		windowManager?.applyPendingResolution()
+
 		SGTimeManager.update()
 		touchScreen.beginFrame()
 

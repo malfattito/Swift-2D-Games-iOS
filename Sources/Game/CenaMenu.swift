@@ -23,25 +23,38 @@ final class CenaMenu: SGLevel
 		click = SGSoundManager.loadSoundEffect(Resources.sound("click", "wav"))
 		toc = SGSoundManager.loadSoundEffect(Resources.sound("toc", "wav"))
 
-		//CENTRO DA AREA DE DESENHO
+		//A AREA DE DESENHO E A TELA DO APARELHO: TUDO E POSICIONADO EM PROPORCAO
+		//DELA, NUNCA EM COORDENADAS FIXAS
 		guard let window = gameManager?.windowManager else { return }
-		let centroX = Double(window.getResolutionWidth()) / 2
+		let largura = Double(window.getResolutionWidth())
+		let altura = Double(window.getResolutionHeight())
+		let centroX = largura / 2
 
-		//SPRITE DE TITULO
+		//SPRITE DE TITULO: OCUPA ~55% DA LARGURA, SEM PASSAR DE 20% DA ALTURA
 		let titulo = createSprite(Resources.image("gametitle"), 1, 1)
-		titulo.zoom.setXY(0.5, 0.5)
-		titulo.position.setXY(centroX, 96)
+		let zoomTitulo = min(largura * 0.55 / Double(titulo.frameWidth),
+		                     altura * 0.20 / Double(titulo.frameHeight))
+		titulo.zoom.setXY(zoomTitulo, zoomTitulo)
+		titulo.position.setXY(centroX, altura * 0.13)
 		title = titulo
 
-		//BOTOES: DUAS ANIMACOES DE UM QUADRO (NORMAL E DESTACADO)
+		//BOTOES: DUAS ANIMACOES DE UM QUADRO (NORMAL E DESTACADO). OS QUATRO
+		//DIVIDEM A FAIXA VERTICAL ABAIXO DO TITULO; O ZOOM E O QUE COUBER TANTO
+		//NA LARGURA QUANTO NA FAIXA DE CADA UM
+		let topoBotoes = altura * 0.26
+		let faixa = altura * 0.70 / Double(names.count)
+
 		vetButtons = []
 		for index in 0 ..< names.count
 		{
 			let botao = createSprite(Resources.image(names[index]), 2, 1)
 			botao.addAnimation(1, true, 0)
 			botao.addAnimation(1, true, 1)
-			botao.zoom.setXY(0.6, 0.6)
-			botao.position.setXY(centroX, 180 + 120 * Double(index))
+
+			let zoom = min(largura * 0.34 / Double(botao.frameWidth),
+			               faixa * 0.85 / Double(botao.frameHeight))
+			botao.zoom.setXY(zoom, zoom)
+			botao.position.setXY(centroX, topoBotoes + faixa * (Double(index) + 0.5))
 			vetButtons.append(botao)
 		}
 
