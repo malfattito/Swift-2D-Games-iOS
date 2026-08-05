@@ -23,7 +23,7 @@ final class CenaIso: SGLevel
 
 	override func execute()
 	{
-		if gameManager?.inputManager?.keyTyped(SGInputManager.KEY_ESCAPE) ?? false
+		if gameManager?.touchScreen.tapped() ?? false
 		{
 			irParaCena(.menu)
 		}

@@ -37,14 +37,10 @@ public final class SGWindowManager
 	public private(set) var context: CGContext
 	public var backgroundColor: CGColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
 
-	//A superficie de cada plataforma (NSView/UIView). O motor so fala com o
-	//protocolo; o host concreto e ligado por showWindow (macOS) ou pelo
-	//view controller (iOS).
+	//A superficie de cada plataforma (UIView). O motor so fala com o protocolo;
+	//o host concreto e ligado pelo view controller, que tambem liga a entrada
+	//(touchScreen) diretamente na superficie.
 	public weak var surface: SGRenderSurface?
-
-	//Guardado aqui porque setInputManager pode ser chamado antes da superficie
-	//existir; o host o le quando cria a view
-	public internal(set) var inputManager: SGInputManager?
 
 	//Ultimo quadro pronto, entregue pela thread do jogo e lido na thread principal
 	private var latestImage: CGImage?
@@ -109,18 +105,6 @@ public final class SGWindowManager
 		self.width = width
 		self.height = height
 		context = SGWindowManager.makeContext(width, height)
-	}
-
-	/***********************************************************
-	*Name: setInputManager
-	*Description: store the input manager so the platform surface can read it
-	*             when it is created
-	*Parameters: SGInputManager
-	*Return: none
-	************************************************************/
-	public func setInputManager(_ input: SGInputManager)
-	{
-		inputManager = input
 	}
 
 	/***********************************************************

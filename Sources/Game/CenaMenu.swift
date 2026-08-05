@@ -51,18 +51,23 @@ final class CenaMenu: SGLevel
 
 	override func execute()
 	{
-		guard let mira = mira, let input = gameManager?.inputManager else { return }
+		guard let mira = mira, let touch = gameManager?.touchScreen else { return }
 
-		//ATUALIZA A POSICAO DA MIRA COM O MOUSE
-		let mouse = input.getMousePosition()
-		mira.position.setX(mouse.getX())
-		mira.position.setY(mouse.getY())
+		//A MIRA SEGUE O DEDO NA TELA (a posicao persiste o ultimo ponto tocado)
+		let ponto = touch.getPosition()
+		mira.position.setX(ponto.getX())
+		mira.position.setY(ponto.getY())
+
+		//UM TOQUE CURTO SELECIONA O BOTAO SOB ELE
+		let tocou = touch.tapped()
+		let pontoToque = touch.getTapPosition()
 
 		//TESTA EVENTOS COM OS BOTOES
 		for index in 0 ..< vetButtons.count
 		{
 			let botao = vetButtons[index]
 
+			//DESTACA O BOTAO SOB A MIRA
 			if botao.collide(mira)
 			{
 				if botao.getCurrentAnimationIndex() != 1
@@ -70,33 +75,35 @@ final class CenaMenu: SGLevel
 					botao.setCurrentAnimation(1)
 					toc?.play()
 				}
-
-				if input.mouseClicked()
-				{
-					switch index
-					{
-					case 0:
-						click?.play()
-						irParaCena(.game)
-						return
-					case 1:
-						click?.play()
-						irParaCena(.controles)
-						return
-					case 2:
-						click?.play()
-						irParaCena(.creditos)
-						return
-					default:
-						click?.play()
-						gameManager?.finish()
-					}
-				}
 			}
 			else
 			{
 				botao.setCurrentAnimation(0)
 			}
+
+			//SELECIONA NO TOQUE, PELA POSICAO DO TOQUE
+			if tocou && contem(botao, pontoToque)
+			{
+				click?.play()
+
+				switch index
+				{
+				case 0: irParaCena(.game); return
+				case 1: irParaCena(.controles); return
+				case 2: irParaCena(.creditos); return
+				default: gameManager?.finish()
+				}
+			}
 		}
+	}
+
+	//O ponto cai dentro da caixa do botao? (centro em position, meia-extensao pelo
+	//tamanho do quadro vezes o zoom)
+	private func contem(_ botao: SGSprite, _ ponto: SGVector2D) -> Bool
+	{
+		let halfW = abs(Double(botao.frameWidth) * botao.zoom.getX()) / 2.0
+		let halfH = abs(Double(botao.frameHeight) * botao.zoom.getY()) / 2.0
+		return abs(ponto.getX() - botao.position.getX()) < halfW &&
+		       abs(ponto.getY() - botao.position.getY()) < halfH
 	}
 }

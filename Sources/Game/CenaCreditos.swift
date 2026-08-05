@@ -27,7 +27,7 @@ final class CenaCreditos: SGLevel
 
 	override func execute()
 	{
-		guard let sprite = sprite, let input = gameManager?.inputManager else { return }
+		guard let sprite = sprite else { return }
 
 		//SE O MOVIMENTO ACABOU, VOLTA AO MENU
 		if sprite.isMoveEnded()
@@ -36,11 +36,10 @@ final class CenaCreditos: SGLevel
 			return
 		}
 
-		//ESC TAMBEM VOLTA AO MENU
-		if input.keyTyped(SGInputManager.KEY_ESCAPE)
+		//UM TOQUE TAMBEM VOLTA AO MENU
+		if gameManager?.touchScreen.tapped() ?? false
 		{
 			irParaCena(.menu)
-			return
 		}
 	}
 }

@@ -94,7 +94,7 @@ final class CenaTopDown: SGLevel
 			}
 		}
 
-		if gameManager?.inputManager?.keyTyped(SGInputManager.KEY_ESCAPE) ?? false
+		if gameManager?.touchScreen.tapped() ?? false
 		{
 			irParaCena(.menu)
 		}

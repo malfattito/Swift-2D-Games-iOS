@@ -1,10 +1,11 @@
 /***********************************************************************
 *Name: SGSurfaceView (iOS)
 *Description: the iOS render surface. Hosts the finished frame in a CALayer the
-*             compositor scales (GPU), letterboxing to the screen with nearest
-*             filtering (sharp pixel art). Touches feed the SGInputManager as the
-*             engine's "mouse": position + press/release, mapped into back buffer
-*             coordinates - which drives the menu's aim/click directly.
+*             compositor scales (GPU), letterboxing with nearest filtering (sharp
+*             pixel art). Recognises the touch gestures (UIKit) and feeds them to
+*             the engine's SGTouchScreen in back buffer coordinates: raw position
+*             and finger-down state, plus tap, two-finger tap, long press, drag
+*             and pinch.
 *Author: Silvano Malfatti
 ************************************************************************/
 
@@ -12,15 +13,12 @@
 import UIKit
 import QuartzCore
 
-public final class SGSurfaceView: UIView, SGRenderSurface
+public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDelegate
 {
-	public weak var inputManager: SGInputManager?
+	public weak var touchScreen: SGTouchScreen?
 
 	private let gameWidth: Int
 	private let gameHeight: Int
-
-	//Camada dedicada ao quadro do jogo. O fundo preto da propria view faz o
-	//letterbox; a camada mostra o CGImage esticado ate a caixa aspect-fit.
 	private let displayLayer = CALayer()
 
 	public init(frame: CGRect, gameWidth: Int, gameHeight: Int)
@@ -30,7 +28,7 @@ public final class SGSurfaceView: UIView, SGRenderSurface
 		super.init(frame: frame)
 
 		backgroundColor = .black
-		isMultipleTouchEnabled = false
+		isMultipleTouchEnabled = true
 		isUserInteractionEnabled = true
 
 		displayLayer.magnificationFilter = .nearest
@@ -38,6 +36,8 @@ public final class SGSurfaceView: UIView, SGRenderSurface
 		displayLayer.contentsGravity = .resize
 		displayLayer.contentsScale = 1.0
 		layer.addSublayer(displayLayer)
+
+		setupGestures()
 	}
 
 	@available(*, unavailable)
@@ -49,7 +49,6 @@ public final class SGSurfaceView: UIView, SGRenderSurface
 	public override func layoutSubviews()
 	{
 		super.layoutSubviews()
-		//Sem animacao implicita ao reposicionar a camada (rotacao/resize)
 		CATransaction.begin()
 		CATransaction.setDisableActions(true)
 		displayLayer.frame = contentRect()
@@ -66,12 +65,8 @@ public final class SGSurfaceView: UIView, SGRenderSurface
 		CATransaction.commit()
 	}
 
-	/***********************************************************
-	*Name: contentRect
-	*Description: the largest rectangle that fits the view keeping the game aspect
-	*             ratio (aspect-fit); the frame is drawn here and the rest is the
-	*             black letterbox
-	************************************************************/
+	// ---- geometria ----------------------------------------------------------
+
 	private func contentRect() -> CGRect
 	{
 		guard gameWidth > 0, gameHeight > 0 else { return bounds }
@@ -85,11 +80,6 @@ public final class SGSurfaceView: UIView, SGRenderSurface
 		return CGRect(x: (bounds.width - w) / 2, y: (bounds.height - h) / 2, width: w, height: h)
 	}
 
-	/***********************************************************
-	*Name: toBackBuffer
-	*Description: converts a touch point into back buffer coordinates, undoing the
-	*             letterbox offset and scale so the touch lands where the game sees
-	************************************************************/
 	private func toBackBuffer(_ point: CGPoint) -> CGPoint
 	{
 		let rect = contentRect()
@@ -100,19 +90,100 @@ public final class SGSurfaceView: UIView, SGRenderSurface
 		return CGPoint(x: (point.x - rect.minX) * scaleX, y: (point.y - rect.minY) * scaleY)
 	}
 
-	// ---- toque como "mouse" do motor ----------------------------------------
+	//Fator de conversao de um deslocamento (view -> back buffer), uniforme nos
+	//dois eixos porque a escala do letterbox preserva a proporcao
+	private func backBufferScale() -> CGFloat
+	{
+		let rect = contentRect()
+		return rect.width > 0 ? CGFloat(gameWidth) / rect.width : 1
+	}
+
+	// ---- gestos -------------------------------------------------------------
+
+	private func setupGestures()
+	{
+		let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+		tap.cancelsTouchesInView = false
+		tap.delaysTouchesEnded = false
+
+		let twoFinger = UITapGestureRecognizer(target: self, action: #selector(handleTwoFingerTap(_:)))
+		twoFinger.numberOfTouchesRequired = 2
+		twoFinger.cancelsTouchesInView = false
+
+		let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+		longPress.cancelsTouchesInView = false
+
+		let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+		pan.cancelsTouchesInView = false
+
+		let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+		pinch.cancelsTouchesInView = false
+
+		for recognizer in [tap, twoFinger, longPress, pan, pinch] as [UIGestureRecognizer]
+		{
+			recognizer.delegate = self
+			addGestureRecognizer(recognizer)
+		}
+	}
+
+	//Deixa os gestos coexistirem (ex.: segurar para atirar + reconhecer o resto)
+	public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+	                              shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool
+	{
+		return true
+	}
+
+	@objc private func handleTap(_ g: UITapGestureRecognizer)
+	{
+		let p = toBackBuffer(g.location(in: self))
+		touchScreen?.onTap(Double(p.x), Double(p.y))
+	}
+
+	@objc private func handleTwoFingerTap(_ g: UITapGestureRecognizer)
+	{
+		touchScreen?.onTwoFingerTap()
+	}
+
+	@objc private func handleLongPress(_ g: UILongPressGestureRecognizer)
+	{
+		guard g.state == .began else { return }
+		let p = toBackBuffer(g.location(in: self))
+		touchScreen?.onLongPress(Double(p.x), Double(p.y))
+	}
+
+	@objc private func handlePan(_ g: UIPanGestureRecognizer)
+	{
+		let p = toBackBuffer(g.location(in: self))
+		let t = g.translation(in: self)
+		let scale = backBufferScale()
+		g.setTranslation(.zero, in: self)   //delta incremental por chamada
+
+		let active = (g.state == .began || g.state == .changed)
+		touchScreen?.onDrag(Double(p.x), Double(p.y),
+		                    Double(t.x * scale), Double(t.y * scale), active: active)
+	}
+
+	@objc private func handlePinch(_ g: UIPinchGestureRecognizer)
+	{
+		guard g.state == .changed else { return }
+		touchScreen?.onPinch(Double(g.scale))
+		g.scale = 1   //fator incremental por chamada
+	}
+
+	// ---- toque cru: posicao + dedo pressionado ------------------------------
 
 	private func forwardPosition(_ touches: Set<UITouch>)
 	{
 		guard let touch = touches.first else { return }
-		let point = toBackBuffer(touch.location(in: self))
-		inputManager?.onMouseMoved(Double(point.x), Double(point.y))
+		let p = toBackBuffer(touch.location(in: self))
+		touchScreen?.onTouchMoved(Double(p.x), Double(p.y))
 	}
 
 	public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?)
 	{
-		forwardPosition(touches)
-		inputManager?.onMouseDown()
+		guard let touch = touches.first else { return }
+		let p = toBackBuffer(touch.location(in: self))
+		touchScreen?.onTouchDown(Double(p.x), Double(p.y))
 	}
 
 	public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?)
@@ -122,13 +193,16 @@ public final class SGSurfaceView: UIView, SGRenderSurface
 
 	public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?)
 	{
-		forwardPosition(touches)
-		inputManager?.onMouseUp()
+		//So solta quando nao ha mais dedos na tela
+		if event?.allTouches?.contains(where: { $0.phase != .ended && $0.phase != .cancelled }) != true
+		{
+			touchScreen?.onTouchUp()
+		}
 	}
 
 	public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?)
 	{
-		inputManager?.onMouseUp()
+		touchScreen?.onTouchUp()
 	}
 }
 #endif

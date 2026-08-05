@@ -1,6 +1,7 @@
 //O view controller que hospeda o jogo: cria o motor, liga a superficie de
-//render e o input de toque, adiciona os controles na tela e sobe o laco.
-//O jogo e 800x600 (paisagem 4:3); a orientacao e travada em paisagem.
+//render e a entrada de toque (SGTouchScreen), inicia os sensores de movimento e
+//sobe o laco. O jogo e 800x600 (paisagem 4:3); a orientacao e travada em
+//paisagem. Nao ha controles na tela: o menu e por toque e o jogo por inclinacao.
 
 import UIKit
 import SGames2D
@@ -12,7 +13,6 @@ final class GameViewController: UIViewController
 
 	private var engine: SGEngine?
 	private var surface: SGSurfaceView?
-	private var controls: GameControlsView?
 
 	override func viewDidLoad()
 	{
@@ -23,24 +23,28 @@ final class GameViewController: UIViewController
 		let engine = SGEngine(width: gameWidth, height: gameHeight, offscreen: false)
 		registerScenes(engine)
 
-		//SUPERFICIE DE RENDER: recebe o quadro pronto e encaminha o toque como mouse
+		//SUPERFICIE DE RENDER + ENTRADA DE TOQUE (mesma view reconhece os gestos)
 		let surface = SGSurfaceView(frame: view.bounds, gameWidth: gameWidth, gameHeight: gameHeight)
 		surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-		surface.inputManager = engine.inputManager
+		surface.touchScreen = engine.touchScreen
 		engine.windowManager?.surface = surface
 		view.addSubview(surface)
 
-		//CONTROLES NA TELA (D-pad + tiro + voltar), alimentando o mesmo InputManager
-		let controls = GameControlsView(inputManager: engine.inputManager)
-		controls.frame = view.bounds
-		controls.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-		view.addSubview(controls)
+		//SENSORES DE MOVIMENTO (o jogo usa o acelerometro para inclinar o aviao)
+		engine.accelerometer.start()
+		engine.gyroscope.start()
 
 		self.engine = engine
 		self.surface = surface
-		self.controls = controls
 
 		engine.start(at: 0)
+	}
+
+	deinit
+	{
+		engine?.accelerometer.stop()
+		engine?.gyroscope.stop()
+		engine?.finish()
 	}
 
 	// ---- orientacao: paisagem (o back buffer e 4:3 deitado) -----------------

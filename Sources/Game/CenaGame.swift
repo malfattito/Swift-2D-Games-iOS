@@ -357,10 +357,11 @@ final class CenaGame: SGLevel
 
 	override func execute()
 	{
-		guard let input = gameManager?.inputManager else { return }
+		guard let engine = gameManager else { return }
+		let touch = engine.touchScreen
 
-		//ESC VOLTA AO MENU
-		if input.keyTyped(SGInputManager.KEY_ESCAPE)
+		//DOIS DEDOS VOLTAM AO MENU
+		if touch.twoFingerTapped()
 		{
 			musica?.stop()
 			effect?.stop()
@@ -371,10 +372,10 @@ final class CenaGame: SGLevel
 		atualizaInimigos()
 		updateTiros()
 
-		//SE GAME OVER OCORREU INTERROMPE A EXECUCAO DO GAME
+		//SE GAME OVER OCORREU INTERROMPE A EXECUCAO DO GAME (um toque reinicia)
 		if testaGameOver()
 		{
-			if input.keyPressed(SGInputManager.KEY_ENTER)
+			if touch.tapped()
 			{
 				reiniciaGame()
 			}
@@ -398,25 +399,34 @@ final class CenaGame: SGLevel
 	private func trataEventos()
 	{
 		guard let aviao = aviao,
-		      let input = gameManager?.inputManager,
-		      let window = gameManager?.windowManager
+		      let engine = gameManager,
+		      let window = engine.windowManager
 		else
 		{
 			return
 		}
 
-		//DISPARA UM TIRO
-		if input.keyPressed(SGInputManager.KEY_SPACE)
+		let touch = engine.touchScreen
+		let accel = engine.accelerometer
+
+		//TOCAR A TELA ATIRA (a cadencia e limitada pelo intervalo do tiro)
+		if touch.isTouching()
 		{
 			criaTiro(Int(aviao.position.getX()),
 			         Int(aviao.position.getY() - Double(aviao.frameHeight) / 2 - 16))
 		}
 
-		//MOVIMENTA O AVIAO
-		if input.keyPressed(SGInputManager.KEY_LEFT)  { aviao.position.setX(aviao.position.getX() - 10) }
-		if input.keyPressed(SGInputManager.KEY_RIGHT) { aviao.position.setX(aviao.position.getX() + 10) }
-		if input.keyPressed(SGInputManager.KEY_UP)    { aviao.position.setY(aviao.position.getY() - 10) }
-		if input.keyPressed(SGInputManager.KEY_DOWN)  { aviao.position.setY(aviao.position.getY() + 10) }
+		//INCLINAR O APARELHO MOVE O AVIAO. Em paisagem, o eixo Y do acelerometro
+		//vira horizontal e o X vira vertical; a zona morta evita deriva com o
+		//aparelho parado. Os SINAIS podem precisar de ajuste conforme a orientacao
+		//real (LandscapeLeft/Right) - basta inverter os fatores abaixo.
+		let sensibilidade = 60.0
+		let zonaMorta = 0.05
+		let tiltX = abs(accel.getY()) > zonaMorta ? accel.getY() : 0
+		let tiltY = abs(accel.getX()) > zonaMorta ? accel.getX() : 0
+
+		aviao.position.setX(aviao.position.getX() + tiltX * sensibilidade)
+		aviao.position.setY(aviao.position.getY() - tiltY * sensibilidade)
 
 		//CASO AVIAO SAIA DOS LIMITES DA TELA, RECOLOCA DE VOLTA
 		let halfW = Double(aviao.frameWidth) / 2

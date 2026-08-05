@@ -11,7 +11,10 @@ cross-platform: quase todo o código é compartilhado, e só a camada de host
 Sources/
   SGames2D/            Motor (cross-platform)
     SGWindowManager.swift      Núcleo portável: back buffer, drawString, present
-    SGSurface+iOS.swift        Host iOS (#if os(iOS)): UIView + CALayer + toque
+    SGSurface+iOS.swift        Host iOS (#if os(iOS)): UIView + CALayer + gestos
+    SGTouchScreen.swift        Entrada de toque/gestos (portável, alimentada pelo host)
+    SGAccelerometer.swift      Inclinação do aparelho (CoreMotion; no-op fora do iOS)
+    SGGyroscope.swift          Velocidade angular (CoreMotion; no-op fora do iOS)
     ...                        Render/lógica/áudio/assets (CoreGraphics, CoreText,
                                ImageIO, AVFoundation) — já portáveis
   Game/                Jogo compartilhado: cenas, Resources, registro de cenas
@@ -19,8 +22,7 @@ Sources/
     Resources/Images, Resources/Sounds
   AppiOS/              App iOS (UIKit) — só no alvo Xcode
     AppDelegate.swift          @main, cria a janela e o GameViewController
-    GameViewController.swift   Liga motor + superfície + input, sobe o laço
-    GameControlsView.swift     D-pad + tiro + voltar, na tela
+    GameViewController.swift   Liga motor + superfície + toque, inicia sensores
 Package.swift          Compila o código COMPARTILHADO (macOS host) p/ verificação
 project.yml            XcodeGen: gera o app iOS (o SwiftPM não faz .app iOS)
 ```
@@ -30,10 +32,13 @@ project.yml            XcodeGen: gera o app iOS (o SwiftPM não faz .app iOS)
 - `SGWindowManager` foi dividido em **núcleo portável** (só CoreGraphics/CoreText/
   ImageIO) + **host de plataforma** via `SGRenderSurface`. O blit já era por
   `CALayer` (GPU, `magnificationFilter = .nearest`), que existe igual no iOS.
-- Entrada por **toque** alimenta o mesmo `SGInputManager`: a posição do toque vira o
-  "mouse" do motor (a posição do toque move o menu e clica), e os controles na
-  tela geram os mesmos
-  `keyCodes` de hardware (`KEY_LEFT`, `KEY_SPACE`, ...) que as cenas já esperam.
+- **Sem mouse/teclado**: o `SGInputManager` foi removido. No lugar entram classes
+  iOS-nativas — **`SGTouchScreen`** (posição, arrasto, toque curto/longo, toque com
+  dois dedos, pinça), **`SGAccelerometer`** e **`SGGyroscope`** (CoreMotion). O host
+  iOS reconhece os gestos (UIKit) e os escreve na `SGTouchScreen` em coordenadas do
+  back buffer; os sensores são lidos direto do motor (`engine.accelerometer`).
+- **Menus por toque, jogo por inclinação**: o menu é navegado tocando os botões; no
+  jogo o **acelerômetro** inclina para mover o avião e **tocar a tela atira**.
 - Sem janela/tela cheia/menu (conceitos macOS): iOS é sempre tela cheia, paisagem.
 
 ## Build
@@ -57,7 +62,11 @@ swift build
 
 ## Controles (iOS)
 
-- **Menu / seleção:** toque na tela (a mira segue o dedo, o toque clica).
-- **Jogo:** D-pad (inferior esquerdo) move, botão redondo (inferior direito)
-  atira; no game over, o mesmo botão reinicia. **ESC** (superior esquerdo) volta
-  ao menu.
+- **Menu / seleção:** toque na tela (a mira segue o dedo, o toque seleciona).
+- **Jogo:** incline o aparelho para mover o avião; **toque na tela para atirar**.
+  **Dois dedos** voltam ao menu; no game over, **um toque** reinicia.
+- **Demais telas (créditos, controles, iso, top-down):** um toque volta ao menu.
+
+> Nota: em `CenaGame` os sinais do acelerômetro (`sensibilidade`/eixos) podem
+> precisar de ajuste conforme a orientação real do aparelho (LandscapeLeft/Right);
+> o mapeamento está isolado em `trataEventos()` com uma constante de sensibilidade.

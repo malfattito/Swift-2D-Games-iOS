@@ -19,7 +19,10 @@ public final class SGEngine
 
 	//Class attributes
 	public var windowManager: SGWindowManager?
-	public var inputManager: SGInputManager?
+	//Entrada iOS-nativa: tela de toque/gestos e sensores de movimento
+	public let touchScreen = SGTouchScreen()
+	public let accelerometer = SGAccelerometer()
+	public let gyroscope = SGGyroscope()
 	public var currentLevel: SGLevel?
 	private var vetLevels: [SGLevel] = []
 	private var executing = true
@@ -45,13 +48,6 @@ public final class SGEngine
 	public init(width: Int = 800, height: Int = 600, offscreen: Bool = false)
 	{
 		windowManager = SGWindowManager(width: width, height: height, offscreen: offscreen)
-		inputManager = SGInputManager()
-
-		if let window = windowManager, let input = inputManager
-		{
-			window.setInputManager(input)
-			_ = window //silencia aviso quando offscreen
-		}
 
 		showStats = ProcessInfo.processInfo.environment["SG_STATS"] == "1"
 	}
@@ -87,7 +83,7 @@ public final class SGEngine
 		currentLevel?.initScene()
 
 		SGTimeManager.restart()
-		inputManager?.reset()
+		touchScreen.reset()
 	}
 
 	/***********************************************************
@@ -144,7 +140,7 @@ public final class SGEngine
 	private func update()
 	{
 		SGTimeManager.update()
-		inputManager?.beginFrame()
+		touchScreen.beginFrame()
 
 		guard let level = currentLevel else
 		{

@@ -25,13 +25,10 @@ final class CenaControles: SGLevel
 
 	override func execute()
 	{
-		guard let input = gameManager?.inputManager else { return }
-
-		//ESC VOLTA AO MENU
-		if input.keyTyped(SGInputManager.KEY_ESCAPE)
+		//UM TOQUE VOLTA AO MENU
+		if gameManager?.touchScreen.tapped() ?? false
 		{
 			irParaCena(.menu)
-			return
 		}
 	}
 }
