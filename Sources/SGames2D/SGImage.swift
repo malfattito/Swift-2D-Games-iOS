@@ -15,6 +15,8 @@ public final class SGImage
 	public let cgImage: CGImage
 	public let imageWidth: Int
 	public let imageHeight: Int
+	//Nome da textura nas listas de desenho (o nome do arquivo)
+	public let id: String
 
 	/***********************************************************
 	*Name: SGImage
@@ -25,9 +27,10 @@ public final class SGImage
 	*Return: SGImage?
 	************************************************************/
 	//Envelopa uma imagem ja pronta (o placeholder de asset ausente, por exemplo)
-	public init(cgImage: CGImage)
+	public init(cgImage: CGImage, id: String = "image")
 	{
 		self.cgImage = cgImage
+		self.id = id
 		imageWidth = cgImage.width
 		imageHeight = cgImage.height
 	}
@@ -42,8 +45,19 @@ public final class SGImage
 		}
 
 		cgImage = image
+		id = url.lastPathComponent
 		imageWidth = image.width
 		imageHeight = image.height
+	}
+
+	//Retangulo de um quadro numa grade lines x columns
+	public func frameRect(index: Int, lines: Int, columns: Int) -> CGRect
+	{
+		let count = max(1, lines * columns)
+		let i = min(max(0, index), count - 1)
+		let w = imageWidth / max(1, columns)
+		let h = imageHeight / max(1, lines)
+		return CGRect(x: (i % max(1, columns)) * w, y: (i / max(1, columns)) * h, width: w, height: h)
 	}
 
 	/***********************************************************

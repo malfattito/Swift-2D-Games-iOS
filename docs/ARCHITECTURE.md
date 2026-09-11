@@ -54,6 +54,34 @@ Consequências:
 - **Salto de tempo limitado**: 10 s parado no depurador viram
   `maxUpdatesPerFrame` passos, não 600.
 
+## Render (Fase 3)
+
+```
+engine.render():
+  renderer.begin(viewport, clearColor)   tarjas, clip e limpeza da área do design,
+                                         transformação design→tela; cull = visibleRect
+  renderer.pushCamera(camera)            T(centro)·S(zoom)·R(-rot)·T(-pos); cull no mundo
+  level.render(renderer)                 camadas (iteram só o cullRect) e sprites
+  renderer.pop()
+  level.renderHud(renderer)              design, safeRect
+  renderer.end()                         presentFrame
+```
+
+`SGRenderer` é o único caminho de desenho. `SGCoreGraphicsRenderer` espelha
+cada push numa `SGRenderStack` (transformação acumulada + cull no espaço
+local, a mesma matemática do `inverseCullBounds` do Dart) e cacheia por
+(textura, retângulo) o quadro recortado e pré-invertido para o contexto
+y-para-baixo. `SGRecordingRenderer` (módulo `SGames2DTesting`) usa a mesma
+pilha e grava `kind(args) @transform` por chamada; `SGDrawList.serialize`
+produz o texto dos goldens, idêntico ao `draw_list.dart`. O golden
+`dart_scene_camera_hud.drawlist.txt` é uma cópia do repositório Dart e passa
+byte a byte.
+
+Viewport: `designSize` 1920x1080, políticas `fit`/`fill`/`stretch`/`expand`,
+`visibleRect` (maior que o design em fill/expand), `safeRect` (fração de TV
+e insets do aparelho). Câmera: posição, zoom, rotação, limites, `lookAt`,
+`follow`, `save`/`restore`, estado anterior para interpolação (Fase 4).
+
 ## Threads
 
 Não há mais thread do laço nem locks no core. Motor, cenas, superfície,

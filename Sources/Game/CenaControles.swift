@@ -1,33 +1,26 @@
-//Porte da CenaControles do repo Java: mostra a tela de controles; ESC volta ao
-//menu.
+//Porte da CenaControles do repo Java: mostra a tela de controles; um toque
+//volta ao menu.
 
-import CoreGraphics
 import SGames2D
 
 final class CenaControles: SGLevel
 {
 	private var sprite: SGSprite?
 
+	//A ARTE (1571x742) A 1.15x CABE NO DESIGN COM MARGEM
+	private let zoomArte = 1.15
+
 	override func initScene()
 	{
 		//FUNDO AZUL
-		gameManager?.windowManager?.setBackgroundColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+		setBackgroundColor(SGColor(red: 0, green: 0, blue: 1))
 
-		guard let window = gameManager?.windowManager else { return }
+		guard let viewport = viewport else { return }
 
-		//A AREA DE DESENHO E A TELA DO APARELHO: A ARTE NASCE EM PROPORCAO DELA,
-		//NUNCA COM ZOOM FIXO
-		let largura = Double(window.getResolutionWidth())
-		let altura = Double(window.getResolutionHeight())
-
-		//CRIA O SPRITE NO CENTRO DA TELA. O ZOOM E O MENOR ENTRE O QUE CABE NA
-		//LARGURA E O QUE CABE NA ALTURA (95% de cada uma), ENTAO A ARTE APARECE
-		//INTEIRA E COM A MESMA PROPORCAO EM QUALQUER IPHONE
+		//CRIA O SPRITE NO CENTRO DO DESIGN
 		let arte = createSprite(Resources.image("controls"), 1, 1)
-		let zoom = min(largura * 0.95 / Double(arte.frameWidth),
-		               altura * 0.95 / Double(arte.frameHeight))
-		arte.zoom.setXY(zoom, zoom)
-		arte.position.setXY(largura / 2, altura / 2)
+		arte.zoom.setXY(zoomArte, zoomArte)
+		arte.position = viewport.center
 		sprite = arte
 	}
 

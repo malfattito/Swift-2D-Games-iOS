@@ -40,6 +40,10 @@ public final class SGTopDownLayer: SGLayer
 	//Atores no chao, desenhados intercalados com os predios pela profundidade
 	private var actors: [SGSprite]?
 
+	//A area visivel do quadro corrente (o cull do renderer): a camera da
+	//perspectiva, sem alvo nem centro fixado, fica no meio dela
+	private var currentCull = CGRect.zero
+
 	// ---- geometria do chao --------------------------------------------------
 
 	public override func cellToScreen(_ column: Int, _ line: Int) -> SGVector2D
@@ -186,14 +190,12 @@ public final class SGTopDownLayer: SGLayer
 
 	private func getCameraX() -> Double
 	{
-		return cameraTarget?.position.x ?? cameraCenter?.getX()
-			?? Double(gameManager?.windowManager?.getResolutionWidth() ?? 0) / 2.0
+		return cameraTarget?.position.x ?? cameraCenter?.getX() ?? Double(currentCull.midX)
 	}
 
 	private func getCameraY() -> Double
 	{
-		return cameraTarget?.position.y ?? cameraCenter?.getY()
-			?? Double(gameManager?.windowManager?.getResolutionHeight() ?? 0) / 2.0
+		return cameraTarget?.position.y ?? cameraCenter?.getY() ?? Double(currentCull.midY)
 	}
 
 	// ---- desenho ------------------------------------------------------------
@@ -205,27 +207,23 @@ public final class SGTopDownLayer: SGLayer
 	*Parameters: none
 	*Return: none
 	************************************************************/
-	public override func render()
+	public override func render(_ renderer: SGRenderer)
 	{
-		guard isReadyToRender(),
-		      let window = gameManager?.windowManager
-		else
-		{
-			return
-		}
+		guard isReadyToRender() else { return }
 
-		let g = window.context
+		let cull = renderer.cullRect
+		guard !cull.isNull, !cull.isEmpty else { return }
+		currentCull = cull
+
 		let blockWidth = blockSize.getX()
 		let blockHeight = blockSize.getY()
 		let columns = Int(layerSize.getX())
 		let lines = Int(layerSize.getY())
-		let screenWidth = window.getResolutionWidth()
-		let screenHeight = window.getResolutionHeight()
 
-		let firstColumn = Int(((0 - offset.getX()) / blockWidth).rounded(.down))
-		let lastColumn = Int((Double(screenWidth) - offset.getX()).rounded(.up) / blockWidth)
-		let firstLine = Int(((0 - offset.getY()) / blockHeight).rounded(.down))
-		let lastLine = Int((Double(screenHeight) - offset.getY()).rounded(.up) / blockHeight)
+		let firstColumn = Int(((Double(cull.minX) - offset.getX()) / blockWidth).rounded(.down))
+		let lastColumn = Int(((Double(cull.maxX) - offset.getX()) / blockWidth).rounded(.up))
+		let firstLine = Int(((Double(cull.minY) - offset.getY()) / blockHeight).rounded(.down))
+		let lastLine = Int(((Double(cull.maxY) - offset.getY()) / blockHeight).rounded(.up))
 
 		//O CHAO
 		for line in firstLine ... max(firstLine, lastLine)
@@ -233,15 +231,11 @@ public final class SGTopDownLayer: SGLayer
 			for column in firstColumn ... max(firstColumn, lastColumn)
 			{
 				let blockIndex = SGLayer.wrap(column, columns) + SGLayer.wrap(line, lines) * columns
+				guard blockIndex < vetBlocks.count, let frame = vetBlocks[blockIndex] else { continue }
 
-				guard let frame = vetBlocks[blockIndex] else { continue }
-
-				let blockX = Int(offset.getX() + Double(column) * blockWidth)
-				let blockY = Int(offset.getY() + Double(line) * blockHeight)
-				let nextX = Int(offset.getX() + Double(column + 1) * blockWidth)
-				let nextY = Int(offset.getY() + Double(line + 1) * blockHeight)
-
-				drawBlock(frame, blockX, blockY, nextX - blockX, nextY - blockY, g)
+				let blockX = offset.getX() + Double(column) * blockWidth
+				let blockY = offset.getY() + Double(line) * blockHeight
+				drawBlock(renderer, frame, blockX, blockY, blockWidth, blockHeight)
 			}
 		}
 
@@ -251,25 +245,17 @@ public final class SGTopDownLayer: SGLayer
 		}
 
 		//OS PREDIOS - a margem cresce com a altura possivel, pois um predio alto
-		//se projeta para fora e pode aparecer com a base fora da tela
-		let margin = 1 + Int(ceil(Double(maxHeight) * perspective *
-		             Double(max(screenWidth, screenHeight)) / min(blockWidth, blockHeight)))
-
+		//se projeta para fora e pode aparecer com a base fora da area visivel
+		let span = max(Double(cull.width), Double(cull.height))
+		let margin = 1 + Int(ceil(Double(maxHeight) * perspective * span / min(blockWidth, blockHeight)))
 		let cameraX = getCameraX()
 		let cameraY = getCameraY()
-
 		let buildings = collectBuildings(firstColumn - margin, lastColumn + margin,
 		                                 firstLine - margin, lastLine + margin,
 		                                 cameraX, cameraY, blockWidth, blockHeight)
-
-		drawBuildingsAndActors(buildings, cameraX, cameraY, g)
+		drawBuildingsAndActors(renderer, buildings, cameraX, cameraY)
 	}
 
-	/***********************************************************
-	*Name: collectBuildings
-	*Description: gathers the cells with buildings in the visited area, each with
-	*             its exact squared distance to the camera, ordered farthest first
-	************************************************************/
 	private func collectBuildings(_ firstColumn: Int, _ lastColumn: Int, _ firstLine: Int, _ lastLine: Int,
 	                              _ cameraX: Double, _ cameraY: Double,
 	                              _ blockWidth: Double, _ blockHeight: Double) -> [Building]
@@ -307,7 +293,7 @@ public final class SGTopDownLayer: SGLayer
 	*             camera to nearest. Each actor enters at its own depth, so a
 	*             nearer building covers it and a farther one stays behind.
 	************************************************************/
-	private func drawBuildingsAndActors(_ buildings: [Building], _ cameraX: Double, _ cameraY: Double, _ g: CGContext)
+	private func drawBuildingsAndActors(_ renderer: SGRenderer, _ buildings: [Building], _ cameraX: Double, _ cameraY: Double)
 	{
 		//Atores ordenados por distancia decrescente, para casar com os predios
 		let orderedActors: [SGSprite] = (actors ?? []).sorted
@@ -345,13 +331,13 @@ public final class SGTopDownLayer: SGLayer
 
 			if drawActor
 			{
-				orderedActors[actor].render()
+				orderedActors[actor].render(renderer)
 				actor += 1
 			}
 			else
 			{
 				let b = buildings[building]
-				drawBuilding(b.column, b.line, getHeightByCell(b.column, b.line), cameraX, cameraY, g)
+				drawBuilding(renderer, b.column, b.line, getHeightByCell(b.column, b.line), cameraX, cameraY)
 				building += 1
 			}
 		}
@@ -361,8 +347,8 @@ public final class SGTopDownLayer: SGLayer
 	*Name: drawBuilding
 	*Description: draws the walls that face the camera and then the roof
 	************************************************************/
-	private func drawBuilding(_ column: Int, _ line: Int, _ height: Int,
-	                          _ cameraX: Double, _ cameraY: Double, _ g: CGContext)
+	private func drawBuilding(_ renderer: SGRenderer, _ column: Int, _ line: Int, _ height: Int,
+	                          _ cameraX: Double, _ cameraY: Double)
 	{
 		let roofIndex = getFrameIndexByCell(column, line)
 		let wallIndex = getWallFrameIndex(roofIndex)
@@ -383,20 +369,20 @@ public final class SGTopDownLayer: SGLayer
 
 		if showsWest
 		{
-			drawSide(wallIndex, x, y, x, y + blockHeight, height, westHeight, cameraX, cameraY, g)
+			drawSide(renderer, wallIndex, x, y, x, y + blockHeight, height, westHeight, cameraX, cameraY)
 		}
 		else
 		{
-			drawSide(wallIndex, x + blockWidth, y, x + blockWidth, y + blockHeight, height, eastHeight, cameraX, cameraY, g)
+			drawSide(renderer, wallIndex, x + blockWidth, y, x + blockWidth, y + blockHeight, height, eastHeight, cameraX, cameraY)
 		}
 
 		if showsNorth
 		{
-			drawSide(wallIndex, x, y, x + blockWidth, y, height, northHeight, cameraX, cameraY, g)
+			drawSide(renderer, wallIndex, x, y, x + blockWidth, y, height, northHeight, cameraX, cameraY)
 		}
 		else
 		{
-			drawSide(wallIndex, x, y + blockHeight, x + blockWidth, y + blockHeight, height, southHeight, cameraX, cameraY, g)
+			drawSide(renderer, wallIndex, x, y + blockHeight, x + blockWidth, y + blockHeight, height, southHeight, cameraX, cameraY)
 		}
 
 		//O telhado usa o tile do chao, ampliado pela altura inteira, para
@@ -404,10 +390,10 @@ public final class SGTopDownLayer: SGLayer
 		if roofIndex >= 0
 		{
 			let scale = 1.0 + perspective * Double(height)
-			drawScaled(roofIndex,
-			           cameraX + (x - cameraX) * scale,
-			           cameraY + (y - cameraY) * scale,
-			           blockWidth * scale, blockHeight * scale, g)
+			drawBlock(renderer, roofIndex,
+			          cameraX + (x - cameraX) * scale,
+			          cameraY + (y - cameraY) * scale,
+			          blockWidth * scale, blockHeight * scale)
 		}
 	}
 
@@ -416,22 +402,19 @@ public final class SGTopDownLayer: SGLayer
 	*Description: draws every floor of one side, the whole side clipped to the
 	*             true trapezoid so no floor spills past the base
 	************************************************************/
-	private func drawSide(_ wallIndex: Int, _ firstX: Double, _ firstY: Double, _ lastX: Double, _ lastY: Double,
-	                      _ height: Int, _ neighbour: Int, _ cameraX: Double, _ cameraY: Double, _ g: CGContext)
+	private func drawSide(_ renderer: SGRenderer, _ wallIndex: Int,
+	                      _ firstX: Double, _ firstY: Double, _ lastX: Double, _ lastY: Double,
+	                      _ height: Int, _ neighbour: Int, _ cameraX: Double, _ cameraY: Double)
 	{
 		let top = 1.0 + perspective * Double(height)
 
-		//O trapezio de verdade da face inteira
-		let path = CGMutablePath()
-		path.move(to: CGPoint(x: firstX, y: firstY))
-		path.addLine(to: CGPoint(x: lastX, y: lastY))
-		path.addLine(to: CGPoint(x: cameraX + (lastX - cameraX) * top, y: cameraY + (lastY - cameraY) * top))
-		path.addLine(to: CGPoint(x: cameraX + (firstX - cameraX) * top, y: cameraY + (firstY - cameraY) * top))
-		path.closeSubpath()
-
-		g.saveGState()
-		g.addPath(path)
-		g.clip()
+		//O trapezio de verdade da face inteira recorta as paredes por andar
+		renderer.pushClipPolygon([
+			SGVector2D(firstX, firstY),
+			SGVector2D(lastX, lastY),
+			SGVector2D(cameraX + (lastX - cameraX) * top, cameraY + (lastY - cameraY) * top),
+			SGVector2D(cameraX + (firstX - cameraX) * top, cameraY + (firstY - cameraY) * top)
+		])
 
 		for floor in 0 ..< height
 		{
@@ -441,80 +424,33 @@ public final class SGTopDownLayer: SGLayer
 				continue
 			}
 
-			drawWall(wallIndex, firstX, firstY, lastX, lastY,
+			drawWall(renderer, wallIndex, firstX, firstY, lastX, lastY,
 			         1.0 + perspective * Double(floor), 1.0 + perspective * Double(floor + 1),
-			         cameraX, cameraY, g)
+			         cameraX, cameraY)
 		}
 
-		g.restoreGState()
+		renderer.pop()
 	}
 
-	/***********************************************************
-	*Name: drawWall
-	*Description: one face between two floors. The affine draws a parallelogram
-	*             (the extra slack goes below the base); the trapezoid clip in
-	*             drawSide trims whatever spills.
-	************************************************************/
-	private func drawWall(_ wallIndex: Int, _ firstX: Double, _ firstY: Double, _ lastX: Double, _ lastY: Double,
-	                      _ lower: Double, _ upper: Double, _ cameraX: Double, _ cameraY: Double, _ g: CGContext)
+	private func drawWall(_ renderer: SGRenderer, _ wallIndex: Int,
+	                      _ firstX: Double, _ firstY: Double, _ lastX: Double, _ lastY: Double,
+	                      _ lower: Double, _ upper: Double, _ cameraX: Double, _ cameraY: Double)
 	{
+		guard let image = tileImage, let source = tileRect(wallIndex) else { return }
+
 		let baseFirstX = cameraX + (firstX - cameraX) * lower
 		let baseFirstY = cameraY + (firstY - cameraY) * lower
-
 		let topFirstX = cameraX + (firstX - cameraX) * upper
 		let topFirstY = cameraY + (firstY - cameraY) * upper
 		let topLastX = cameraX + (lastX - cameraX) * upper
 		let topLastY = cameraY + (lastY - cameraY) * upper
 
-		drawFace(wallIndex, baseFirstX, baseFirstY,
-		         topLastX - topFirstX, topLastY - topFirstY,
-		         topFirstX - baseFirstX, topFirstY - baseFirstY, g)
-	}
-
-	/***********************************************************
-	*Name: drawScaled
-	*Description: draws a tile stretched into an axis-aligned rectangle
-	************************************************************/
-	private func drawScaled(_ frameIndex: Int, _ x: Double, _ y: Double, _ width: Double, _ height: Double, _ g: CGContext)
-	{
-		guard let tile = tile(frameIndex) else { return }
-
-		//Tile ja pre-invertido: um unico draw no retangulo pedido
-		g.draw(tile, in: CGRect(x: x, y: y, width: width, height: height))
-	}
-
-	/***********************************************************
-	*Name: drawFace
-	*Description: paints the wall tile over one parallelogram face. Texture (s,t)
-	*             maps to origin + s*edge + t*rise, via a CGAffineTransform. The
-	*             back buffer is y-down, so the tile is flipped locally, the same
-	*             as every other image the engine draws.
-	************************************************************/
-	private func drawFace(_ wallIndex: Int, _ originX: Double, _ originY: Double,
-	                      _ edgeX: Double, _ edgeY: Double, _ riseX: Double, _ riseY: Double, _ g: CGContext)
-	{
-		guard let tile = tile(wallIndex) else { return }
-
-		let w = CGFloat(tile.width)
-		let h = CGFloat(tile.height)
-
-		let face = CGAffineTransform(a: CGFloat(edgeX) / w, b: CGFloat(edgeY) / w,
-		                             c: CGFloat(riseX) / h, d: CGFloat(riseY) / h,
-		                             tx: CGFloat(originX), ty: CGFloat(originY))
-
-		//Tile ja pre-invertido: aplica so a face (paralelogramo) e desenha
-		g.saveGState()
-		g.concatenate(face)
-		g.draw(tile, in: CGRect(x: 0, y: 0, width: w, height: h))
-		g.restoreGState()
-	}
-
-	public override func free()
-	{
-		super.free()
-		vetHeights = []
-		wallByRoof.removeAll()
-		cameraCenter = nil
-		actors = nil
+		//A face e um paralelogramo: origem na base, lado ao longo do topo e
+		//subida da base ao topo
+		renderer.drawImageParallelogram(image, source: source,
+		                                origin: SGVector2D(baseFirstX, baseFirstY),
+		                                edge: SGVector2D(topLastX - topFirstX, topLastY - topFirstY),
+		                                rise: SGVector2D(topFirstX - baseFirstX, topFirstY - baseFirstY),
+		                                opacity: 1)
 	}
 }

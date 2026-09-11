@@ -1,7 +1,7 @@
 //Porte da CenaAbertura do repo Java: a splash screen. O logo entra grande e
-//encolhe ate 0.5, espera, e passa para o menu.
+//encolhe ate o tamanho de repouso, espera, e passa para o menu. Tudo em
+//unidades de DESIGN (1920x1080): o viewport leva a qualquer tela.
 
-import CoreGraphics
 import SGames2D
 
 final class CenaAbertura: SGLevel
@@ -9,9 +9,11 @@ final class CenaAbertura: SGLevel
 	private var sprite: SGSprite?
 	private var state = 0
 	private var timer = SGTimer(1500)
-	//ZOOM FINAL DO LOGO (proporcional a tela) E O QUANTO ELE ENCOLHE POR QUADRO
-	private var zoomAlvo = 0.5
-	private var passoZoom = 0.25
+
+	//ZOOM DE REPOUSO DO LOGO (1473 px -> ~1180 px de largura) E O QUANTO ELE
+	//ENCOLHE POR PASSO: 22 PASSOS DE 6x ATE O REPOUSO, COMO NO PORTE ORIGINAL
+	private let zoomAlvo = 0.8
+	private var passoZoom: Double { return zoomAlvo * 5 / 22 }
 
 	override func initScene()
 	{
@@ -20,22 +22,13 @@ final class CenaAbertura: SGLevel
 		state = 0
 
 		//FUNDO AMARELO
-		gameManager?.windowManager?.setBackgroundColor(CGColor(red: 1, green: 1, blue: 0, alpha: 1))
+		setBackgroundColor(.yellow)
 
-		//CRIA O SPRITE NO CENTRO DA TELA. O TAMANHO DE REPOUSO E PROPORCIONAL A
-		//TELA (60% da largura ou da altura, o que couber) E A ENTRADA COMECA 6X
-		//MAIOR QUE ELE — ASSIM A ABERTURA E IGUAL EM QUALQUER IPHONE
-		guard let window = gameManager?.windowManager else { return }
-		let largura = Double(window.getResolutionWidth())
-		let altura = Double(window.getResolutionHeight())
+		guard let viewport = viewport else { return }
 
+		//CRIA O SPRITE NO CENTRO DO DESIGN, 6X MAIOR QUE O REPOUSO
 		let logo = createSprite(Resources.image("spr_produtors"), 1, 1)
-		zoomAlvo = min(largura * 0.6 / Double(logo.frameWidth),
-		               altura * 0.6 / Double(logo.frameHeight))
-		//22 QUADROS DE ENCOLHIMENTO, O MESMO NUMERO DO PORTE ORIGINAL (6 -> 0.5
-		//de 0.25 em 0.25)
-		passoZoom = zoomAlvo * 5 / 22
-		logo.position.setXY(largura / 2, altura / 2)
+		logo.position = viewport.center
 		logo.zoom.setXY(zoomAlvo * 6, zoomAlvo * 6)
 		sprite = logo
 	}

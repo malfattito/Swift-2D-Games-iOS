@@ -9,7 +9,6 @@
 ************************************************************************/
 
 import CoreGraphics
-import CoreText
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -35,7 +34,6 @@ public final class SGWindowManager
 	//O back buffer e seu contexto, publicado como engine.graphics. Trocado
 	//quando a resolucao muda, entao e var.
 	public private(set) var context: CGContext
-	public var backgroundColor: CGColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
 
 	//A superficie de cada plataforma (UIView). O motor so fala com o protocolo;
 	//o host concreto e ligado pelo view controller, que tambem liga a entrada
@@ -44,10 +42,6 @@ public final class SGWindowManager
 
 	//Ultimo quadro pronto (lido pelos testes e pelo savePNG)
 	private var latestImage: CGImage?
-
-	//Fontes do drawString cacheadas por (nome, tamanho): CTFontCreateWithName por
-	//chamada aloca a cada quadro no HUD
-	private var fontCache: [String: CTFont] = [:]
 
 	//Resolucao pedida pela superficie e ainda nao aplicada: o back buffer so e
 	//trocado no inicio do quadro, nunca no meio de um
@@ -90,11 +84,6 @@ public final class SGWindowManager
 
 	public func getResolutionWidth() -> Int { return width }
 	public func getResolutionHeight() -> Int { return height }
-
-	public func setBackgroundColor(_ color: CGColor)
-	{
-		backgroundColor = color
-	}
 
 	/***********************************************************
 	*Name: setResolution
@@ -151,16 +140,17 @@ public final class SGWindowManager
 
 	/***********************************************************
 	*Name: clearBackBuffer
-	*Description: start a frame: fill the background and set the y-down
-	*             coordinate system. Balanced by presentFrame's restore, so
-	*             the transform never accumulates across frames.
-	*Parameters: none
+	*Description: start a frame: fill the whole buffer (the letterbox colour;
+	*             the renderer clears the design area itself) and set the
+	*             y-down coordinate system. Balanced by presentFrame's
+	*             restore, so the transform never accumulates across frames.
+	*Parameters: CGColor
 	*Return: none
 	************************************************************/
-	public func clearBackBuffer()
+	public func clearBackBuffer(fill: CGColor)
 	{
 		context.saveGState()
-		context.setFillColor(backgroundColor)
+		context.setFillColor(fill)
 		context.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
 		//y-para-baixo: origem no topo, como o Java2D
@@ -224,63 +214,5 @@ public final class SGWindowManager
 
 		CGImageDestinationAddImage(dest, image, nil)
 		return CGImageDestinationFinalize(dest)
-	}
-
-	private func cachedFont(_ name: String, _ size: CGFloat) -> CTFont
-	{
-		let key = "\(name)\(size)"
-		if let font = fontCache[key]
-		{
-			return font
-		}
-
-		let font = CTFontCreateWithName(name as CFString, size, nil)
-		fontCache[key] = font
-		return font
-	}
-
-	/***********************************************************
-	*Name: drawString
-	*Description: draws a line of text into the back buffer, with y as the
-	*             baseline (like Java2D's drawString). The context is y-down,
-	*             so the glyphs are flipped locally so they are not mirrored.
-	*Parameters: String, Double, Double, CGFloat, CGColor, Bool
-	*Return: none
-	************************************************************/
-	public func drawString(_ text: String, _ x: Double, _ y: Double, size: CGFloat, color: CGColor, bold: Bool = true)
-	{
-		let fontName = bold ? "Helvetica-Bold" : "Helvetica"
-		let font = cachedFont(fontName, size)
-		let attributes: [NSAttributedString.Key: Any] = [
-			.init(kCTFontAttributeName as String): font,
-			.init(kCTForegroundColorAttributeName as String): color
-		]
-		let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-
-		context.saveGState()
-		context.textMatrix = .identity
-		context.translateBy(x: CGFloat(x), y: CGFloat(y))
-		context.scaleBy(x: 1, y: -1)
-		context.textPosition = .zero
-		CTLineDraw(line, context)
-		context.restoreGState()
-	}
-
-	/***********************************************************
-	*Name: stringWidth
-	*Description: width in pixels the same text would occupy in drawString. Lets
-	*             a scene centre a message without assuming a fixed resolution.
-	*Parameters: String, CGFloat, Bool
-	*Return: Double
-	************************************************************/
-	public func stringWidth(_ text: String, size: CGFloat, bold: Bool = true) -> Double
-	{
-		let font = cachedFont(bold ? "Helvetica-Bold" : "Helvetica", size)
-		let attributes: [NSAttributedString.Key: Any] = [
-			.init(kCTFontAttributeName as String): font
-		]
-		let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-
-		return CTLineGetTypographicBounds(line, nil, nil, nil)
 	}
 }

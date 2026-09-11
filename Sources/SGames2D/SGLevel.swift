@@ -9,7 +9,8 @@ import Foundation
 
 // Cena. Uma subclasse implementa init()/execute() e pode sobrescrever render().
 // O nivel guarda os sprites e os auto-renderiza/atualiza, como o JGLevel.
-// Camadas (vetLayers) e textos (vetTexts) chegam nas Fases 2 e 3.
+// As cenas desenham em unidades de DESIGN (1920x1080 por padrao), sob a camera
+// do motor; o viewport leva isso a tela. render() e o mundo, renderHud() o HUD.
 open class SGLevel
 {
 	//Class attributes
@@ -42,17 +43,17 @@ open class SGLevel
 	*Parameters: None
 	*Return: None
 	************************************************************/
-	open func render()
+	//O mundo, sob a camera: camadas primeiro, depois os sprites
+	open func render(_ renderer: SGRenderer)
 	{
 		//Laco indexado, como no motor Java, para nao alocar um iterador por quadro
-		//As camadas primeiro, para ficarem atras dos sprites
 		for index in 0 ..< vetLayers.count
 		{
 			let layer = vetLayers[index]
 
 			if layer.getAutoRender()
 			{
-				layer.render()
+				layer.render(renderer)
 			}
 		}
 
@@ -62,20 +63,32 @@ open class SGLevel
 
 			if sprite.autoRender
 			{
-				sprite.render()
+				sprite.render(renderer)
 			}
 		}
+	}
 
-		//Os textos por ultimo: assim ficam sempre por cima da cena
+	//O HUD, em unidades de design, sem camera: os textos por padrao
+	open func renderHud(_ renderer: SGRenderer)
+	{
 		for index in 0 ..< vetTexts.count
 		{
 			let text = vetTexts[index]
 
 			if text.autoRender
 			{
-				text.render()
+				text.render(renderer)
 			}
 		}
+	}
+
+	//Atalhos para a cena
+	public var viewport: SGViewport? { return gameManager?.viewport }
+	public var camera: SGCamera? { return gameManager?.camera }
+
+	public func setBackgroundColor(_ color: SGColor)
+	{
+		gameManager?.clearColor = color
 	}
 
 	/***********************************************************

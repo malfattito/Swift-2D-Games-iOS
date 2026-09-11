@@ -26,8 +26,9 @@ open class SGLayer
 	var autoRender = false
 	var tileColumns = 0
 
-	//Tileset ja recortado em um CGImage por bloco, no formato que a tela usa
-	private var vetTiles: [CGImage] = []
+	//O tileset: o renderer recorta e cacheia cada bloco pelo retangulo
+	public private(set) var tileImage: SGImage?
+	public private(set) var tileRows = 0
 
 	/***********************************************************
 	*Name: SGLayer
@@ -42,8 +43,9 @@ open class SGLayer
 		gameManager = manager
 	}
 
-	//Cada projecao decide como coloca os blocos na tela
-	open func render() {}
+	//Cada projecao decide como coloca os blocos na tela, dentro do cullRect
+	//do renderer (o retangulo visivel no espaco da camada)
+	open func render(_ renderer: SGRenderer) {}
 	open func cellToScreen(_ column: Int, _ line: Int) -> SGVector2D { return SGVector2D() }
 	open func screenToCell(_ screenX: Double, _ screenY: Double) -> SGVector2D { return SGVector2D() }
 
@@ -126,28 +128,18 @@ open class SGLayer
 		let tile = SGImageManager.loadImageOrPlaceholder(url, width: 4 * Int(blockSize.x), height: 4 * Int(blockSize.y))
 
 		tileColumns = tile.imageWidth / Int(blockSize.x)
-		sliceTiles(tile)
+		tileRows = tile.imageHeight / Int(blockSize.y)
+		tileImage = tile
 	}
 
-	private func sliceTiles(_ tile: SGImage)
+	public var tileCount: Int { return tileColumns * tileRows }
+
+	//Retangulo de um bloco no tileset, ou nil fora da faixa
+	public func tileRect(_ index: Int) -> CGRect?
 	{
-		let blockWidth = Int(blockSize.x)
-		let blockHeight = Int(blockSize.y)
-		let tileRows = tile.imageHeight / blockHeight
-
-		vetTiles = []
-		for index in 0 ..< (tileColumns * tileRows)
-		{
-			let fx = (index % tileColumns) * blockWidth
-			let fy = (index / tileColumns) * blockHeight
-			let rect = CGRect(x: fx, y: fy, width: blockWidth, height: blockHeight)
-
-			if let quad = tile.frame(rect)
-			{
-				//Pre-invertido para o back buffer y-down: desenha com um unico g.draw
-				vetTiles.append(SGImage.flippedVertically(quad))
-			}
-		}
+		guard index >= 0, index < tileCount, tileColumns > 0 else { return nil }
+		return CGRect(x: Double(index % tileColumns) * blockSize.x, y: Double(index / tileColumns) * blockSize.y,
+		              width: blockSize.x, height: blockSize.y)
 	}
 
 	/***********************************************************
@@ -196,57 +188,26 @@ open class SGLayer
 
 	/***********************************************************
 	*Name: drawBlock
-	*Description: draws one block of the tileset at a screen position. The
-	*             back buffer is y-down, so the tile CGImage is flipped inside
-	*             its box, the same trick SGSprite uses.
-	*Parameters: Int, Int, Int, CGContext
+	*Description: draws one block of the tileset through the renderer, in
+	*             layer space; the renderer crops, flips and culls it.
+	*Parameters: SGRenderer, Int, Double, Double [, Double, Double]
 	*Return: none
 	************************************************************/
-	func drawBlock(_ frameIndex: Int, _ x: Int, _ y: Int, _ g: CGContext)
+	func drawBlock(_ renderer: SGRenderer, _ frameIndex: Int, _ x: Double, _ y: Double)
 	{
-		if frameIndex < 0 || frameIndex >= vetTiles.count
-		{
-			return
-		}
-
-		//Tile ja pre-invertido: um unico draw, sem transformacao local por bloco
-		g.draw(vetTiles[frameIndex],
-		       in: CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(blockSize.x), height: CGFloat(blockSize.y)))
+		drawBlock(renderer, frameIndex, x, y, blockSize.x, blockSize.y)
 	}
 
-	/***********************************************************
-	*Name: drawBlock (stretched)
-	*Description: draws one block stretched to a given size. A layer that
-	*             scrolls by fractions of a pixel cannot place two neighbours by
-	*             truncating each origin on its own: one lands at 96 and the next
-	*             at 193, and the row between them is painted by neither. Drawing
-	*             each block up to where the next one starts closes that seam.
-	*Parameters: Int, Int, Int, Int, Int, CGContext
-	*Return: none
-	************************************************************/
-	func drawBlock(_ frameIndex: Int, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ g: CGContext)
+	//Um bloco esticado ate o tamanho pedido
+	func drawBlock(_ renderer: SGRenderer, _ frameIndex: Int, _ x: Double, _ y: Double, _ w: Double, _ h: Double)
 	{
-		guard let img = tile(frameIndex) else { return }
-
-		//Tile ja pre-invertido: um unico draw esticado ate o tamanho pedido
-		g.draw(img, in: CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h)))
-	}
-
-	/***********************************************************
-	*Name: tile
-	*Description: the pre-sliced tile at a frame index, or nil when out of range
-	*Parameters: Int
-	*Return: CGImage?
-	************************************************************/
-	func tile(_ index: Int) -> CGImage?
-	{
-		guard index >= 0 && index < vetTiles.count else { return nil }
-		return vetTiles[index]
+		guard let image = tileImage, let source = tileRect(frameIndex) else { return }
+		renderer.drawImageRect(image, source: source, destination: CGRect(x: x, y: y, width: w, height: h), opacity: 1)
 	}
 
 	func isReadyToRender() -> Bool
 	{
-		if !visible || vetBlocks.isEmpty || vetTiles.isEmpty
+		if !visible || vetBlocks.isEmpty || tileImage == nil || tileCount == 0
 		{
 			return false
 		}
@@ -311,7 +272,7 @@ open class SGLayer
 
 	open func free()
 	{
-		vetTiles.removeAll()
+		tileImage = nil
 		vetBlocks.removeAll()
 		gameManager = nil
 	}

@@ -39,53 +39,32 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   Regra: host → core, nunca o contrário (`tool/check_core_imports.sh`).
   Veja `docs/ARCHITECTURE.md`.
 
-## Sem resolução fixa no iOS: o back buffer é a tela
-- **Não existe resolução de jogo** (não há mais 800x600). O back buffer nasce do
-  tamanho da `SGSurfaceView` — a tela inteira, em **pontos** — então o quadro
-  ocupa a tela toda: sem letterbox, sem barras, sem corte. Em pontos (e não em
-  pixels nativos) porque o back buffer é desenhado na CPU; a `CALayer` amplia até
-  a resolução nativa na GPU com filtro nearest (mantém o visual de pixel art).
-- Como o back buffer tem o tamanho da view, **coordenada de toque = coordenada do
-  back buffer**: `toBackBuffer` é identidade e não há fator de escala nos gestos.
-- Fluxo: `GameViewController` só cria o motor no **primeiro `viewDidLayoutSubviews`**
-  com área válida (é aí que os bounds já são os definitivos, em paisagem) e liga
-  `surface.onResize` → `windowManager.requestResolution(w,h)`. A troca do back
-  buffer é aplicada por `applyPendingResolution()` no início de `SGEngine.update()`,
-  entre dois quadros, nunca no meio de um (a thread do laço é quem desenha).
-- **Consequência para as cenas:** nenhuma cena pode usar coordenada fixa. Tudo é
-  proporcional a `getResolutionWidth()/getResolutionHeight()`, inclusive os
-  **zooms** dos sprites (`min(fração da largura, fração da altura)`) e o corpo
-  das letras. Para centralizar texto use `SGWindowManager.stringWidth`.
-  Atenção: `createSprite(img, 2, 1)` fatia em **2 linhas x 1 coluna** — os botões
-  têm quadro 615x135 (largo e baixo), não 307x271.
-- Entrada iOS-nativa (sem mouse/teclado): `SGTouchScreen` (posição, dedo
-  pressionado, toque curto, toque de 2 dedos, toque longo, arrasto, pinça),
-  `SGAccelerometer`, `SGGyroscope` (valores escritos pelo `SGMotionDriver` do
-  host; sem driver leem zero).
-- `SGEngine` expõe `touchScreen`/`accelerometer`/`gyroscope`; o `GameViewController`
-  cria e liga a superfície + a entrada **antes** de `start()`, e inicia os sensores.
-- **Ciclo de vida:** o `GameViewController` observa `willResignActive`/
-  `didBecomeActive` e chama `engine.pause()`/`resume()` (o laço para entre dois
-  quadros, o áudio pausa e retoma, os sensores param e voltam). A sessão de
-  áudio é configurada por `SGAudioSession.configure()` (categoria `.ambient`:
-  respeita o interruptor de silêncio; interrupções pausam e retomam o som).
-- **Uma só thread, passo fixo (Fase 2):** não há thread do laço. O host chama
-  `engine.tick(dt)` a cada quadro da tela (`SGDisplayLinkDriver`, CADisplayLink
-  na thread principal); o motor converte o dt em passos de `fixedDeltaTime`
-  (`SGGameLoop`, teto `maxUpdatesPerFrame`, salto máximo 0,25 s) e desenha uma
-  vez se algum passo rodou. O jogo do avião fixa `engine.fixedDeltaTime =
-  1/30` em `GameEntry` porque as cenas usam velocidades por quadro. Não há
-  locks no core; tudo roda na thread principal. Nos testes, `stepOnce()` dá um
-  passo e `SGManualClock` substitui o relógio.
-- **Asset ausente não derruba o app:** `SGImageManager.loadImageOrPlaceholder`
-  devolve um xadrez magenta/preto e loga o erro (`SGLog`, via `os.Logger`).
-  `Resources.image/sound` logam e devolvem um caminho inexistente. Só o
-  back buffer (`SGWindowManager.makeContext`) ainda usa `fatalError`.
-- `tick()` só chama `clearBackBuffer`/`render`/`presentFrame` se rodou ao
-  menos um passo e a cena não trocou (senão o `restoreGState` ficaria sem o
-  `saveGState`). Bordas de toque são promovidas só no primeiro passo do quadro.
-- Cada `SGLevel` tem um `scheduler` (`after`/`every`, tempo de jogo), avançado
-  antes de `execute()` e limpo em `free()`.
+## Resolução de design 1920x1080 (Fase 3)
+- As cenas são escritas em **unidades de design**, 1920x1080 por padrão
+  (`SGEngine(designSize:policy:)`), como no motor Dart. O `SGViewport` leva o
+  design à tela com a política `fit` (barras quando a proporção difere; há
+  `fill`, `stretch`, `expand`). `viewport.safeRect` é a zona segura do HUD:
+  fração (TV) e a área segura do aparelho (notch, indicador), vinda do host em
+  pontos. Nada na cena lê o tamanho da tela.
+- **O back buffer continua do tamanho da view em pontos** (rasterização na
+  CPU); a escala design→tela é uma transformação do renderer, não uma troca de
+  buffer. `requestResolution` → `applyPendingResolution` → `viewport.resize`.
+- **Toques chegam em unidades de design**: a `SGSurfaceView` converte por
+  `viewport.screenToDesign` (e os deltas de arrasto pela escala).
+- **Mundo e HUD**: `SGLevel.render(renderer)` desenha sob a `camera` do motor
+  (posição, zoom, rotação, limites; `lookAt`/`follow`); `renderHud(renderer)`
+  desenha em design, sem câmera. O jogo do avião usa mundo de 960x540 com
+  `camera.zoom = 2`; o top-down enquadra a cidade com zoom 1,6.
+- **Todo desenho passa pelo protocolo `SGRenderer`** (`begin/end`, `pushCamera`,
+  `pushTransform`, `pushClipRect/Polygon`, `pop`, `cullRect`, `drawImage`,
+  `drawImageRect`, `drawImageParallelogram`, formas, `drawText`). Ninguém toca o
+  `CGContext`: `SGCoreGraphicsRenderer` é a implementação do back buffer (cache
+  de quadros recortados e invertidos, cull por `cullRect`); `SGRecordingRenderer`
+  (módulo `SGames2DTesting`) grava a lista de desenho no **mesmo formato textual
+  dos goldens do Dart**. `RenderTests.testGoldenSceneCameraHudDoMotorDart`
+  reproduz um golden do repositório Dart byte a byte.
+- Goldens em `Tests/SGames2DTests/goldens/*.drawlist.txt`; `UPDATE_GOLDENS=1
+  swift test` reescreve.
 
 ## Convenções (herdadas do desktop)
 - Tiles/sprites são **pré-invertidos** no fatiamento (o back buffer é y-down),

@@ -23,9 +23,17 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 {
 	public weak var touchScreen: SGTouchScreen?
 
+	//O viewport do motor: converte os pontos da tela em unidades de design
+	//antes de escrever na SGTouchScreen (sem ele, a conversao e identidade)
+	public weak var viewport: SGViewport?
+
 	//Avisa o tamanho da area de desenho (em pontos) a cada layout. O host liga
 	//isto ao windowManager, que refaz o back buffer no tamanho da tela.
 	public var onResize: ((Int, Int) -> Void)?
+
+	//Avisa a area segura do aparelho (notch, indicador, dobradica), em pontos
+	public var onSafeAreaChange: ((SGEdgeInsets) -> Void)?
+	private var lastReportedInsets = SGEdgeInsets(top: -1)
 
 	private let displayLayer = CALayer()
 	private var lastReportedSize = CGSize.zero
@@ -77,6 +85,25 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 			let size = backBufferSize
 			onResize?(size.width, size.height)
 		}
+
+		reportSafeArea()
+	}
+
+	public override func safeAreaInsetsDidChange()
+	{
+		super.safeAreaInsetsDidChange()
+		reportSafeArea()
+	}
+
+	private func reportSafeArea()
+	{
+		let i = safeAreaInsets
+		let insets = SGEdgeInsets(top: Double(i.top), left: Double(i.left), bottom: Double(i.bottom), right: Double(i.right))
+		if insets != lastReportedInsets
+		{
+			lastReportedInsets = insets
+			onSafeAreaChange?(insets)
+		}
 	}
 
 	// ---- exibicao -----------------------------------------------------------
@@ -91,11 +118,19 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 
 	// ---- geometria ----------------------------------------------------------
 
-	//O back buffer TEM o tamanho da view, entao um ponto da view ja e um ponto
-	//do back buffer: nao ha escala nem deslocamento de letterbox para desfazer
+	//Ponto da view (tela, em pontos) -> unidades de design, desfazendo a escala
+	//e o deslocamento do viewport (letterbox)
 	private func toBackBuffer(_ point: CGPoint) -> CGPoint
 	{
-		return point
+		guard let viewport = viewport else { return point }
+		return viewport.screenToDesign(SGVector2D(point)).cgPoint
+	}
+
+	//Deslocamento da tela -> deslocamento no design (so a escala)
+	private func toDesignDelta(_ delta: CGPoint) -> CGPoint
+	{
+		guard let viewport = viewport else { return delta }
+		return CGPoint(x: delta.x / CGFloat(viewport.scaleX), y: delta.y / CGFloat(viewport.scaleY))
 	}
 
 	// ---- gestos -------------------------------------------------------------
@@ -154,7 +189,7 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 	@objc private func handlePan(_ g: UIPanGestureRecognizer)
 	{
 		let p = toBackBuffer(g.location(in: self))
-		let t = g.translation(in: self)
+		let t = toDesignDelta(g.translation(in: self))
 		g.setTranslation(.zero, in: self)   //delta incremental por chamada
 
 		let active = (g.state == .began || g.state == .changed)

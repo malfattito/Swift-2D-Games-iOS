@@ -21,6 +21,12 @@ let package = Package(
 			name: "SGames2DHost",
 			dependencies: ["SGames2D"]
 		),
+		//Biblioteca de testes: o renderer gravador e as listas de desenho no
+		//mesmo formato textual dos goldens do motor Dart
+		.target(
+			name: "SGames2DTesting",
+			dependencies: ["SGames2D"]
+		),
 		.target(
 			name: "Game",
 			dependencies: ["SGames2D"],
@@ -30,7 +36,10 @@ let package = Package(
 		//`swift test` no macOS, sem simulador
 		.testTarget(
 			name: "SGames2DTests",
-			dependencies: ["SGames2D", "SGames2DHost", "Game"]
+			dependencies: ["SGames2D", "SGames2DHost", "SGames2DTesting", "Game"],
+			//Os goldens sao lidos pelo caminho do arquivo de teste (#filePath),
+			//nao pelo bundle
+			exclude: ["goldens"]
 		)
 	]
 )

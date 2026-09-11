@@ -1,10 +1,9 @@
-//Demonstracao da camada top-down com perspectiva, estilo GTA 1 (Fase 4). Uma
+//Demonstracao da camada top-down com perspectiva, estilo GTA 1. Uma
 //cidadezinha - ruas, quarteroes de predios de varias alturas - e um carro que
 //sobe a avenida central. O carro e um ATOR da camada: ela o desenha na sua
 //profundidade, entao um predio mais proximo da camera o encobre e um mais
-//distante fica atras. ESC volta ao menu.
+//distante fica atras. Um toque volta ao menu.
 
-import CoreGraphics
 import SGames2D
 
 final class CenaTopDown: SGLevel
@@ -22,15 +21,20 @@ final class CenaTopDown: SGLevel
 		let col: Int, lin: Int, larg: Int, comp: Int, andares: Int, telhado: Int
 	}
 
+	//A CIDADE: 25x19 CELULAS DE 32 = 800x608 DE MUNDO
+	private let colunas = 25
+	private let linhas = 19
+	private let cidadeCentro = SGVector2D(400, 304)
+	private let avenidaX = 400.0
+	private let carroInicioY = 640.0
+	private let carroFimY = -40.0
+
 	private var cidade: SGTopDownLayer?
 	private var carro: SGSprite?
 
 	override func initScene()
 	{
-		gameManager?.windowManager?.setBackgroundColor(CGColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1))
-
-		let colunas = 25
-		let linhas = 19
+		setBackgroundColor(SGColor(red: 0.10, green: 0.10, blue: 0.12))
 
 		//CHAO VAZIO, TODO DE RUA
 		let mapa = createTopDownLayer(Resources.image("bld_tiles"),
@@ -75,11 +79,15 @@ final class CenaTopDown: SGLevel
 		//O CARRO: ATOR DE CHAO, DESENHADO PELA CAMADA NA SUA PROFUNDIDADE
 		let veiculo = createSprite(Resources.image("car"), 1, 1)
 		veiculo.autoRender = false           //quem desenha e a camada, intercalado
-		veiculo.position.setXY(400, 640)     //comeca embaixo, na avenida central
+		veiculo.position.setXY(avenidaX, carroInicioY)   //comeca embaixo, na avenida central
 		mapa.setActors([veiculo])
 
 		carro = veiculo
 		cidade = mapa
+
+		//A CAMERA ENQUADRA A CIDADE INTEIRA (800x608 a 1.6x = 1280x973 no design)
+		camera?.zoom = 1.6
+		camera?.lookAt(cidadeCentro)
 	}
 
 	override func execute()
@@ -88,9 +96,9 @@ final class CenaTopDown: SGLevel
 		if let carro = carro
 		{
 			carro.position.setY(carro.position.getY() - 4)
-			if carro.position.getY() < -40
+			if carro.position.getY() < carroFimY
 			{
-				carro.position.setY(640)
+				carro.position.setY(carroInicioY)
 			}
 		}
 

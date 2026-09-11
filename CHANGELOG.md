@@ -3,6 +3,41 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.4.0 — Fase 3: contrato de render, viewport e câmera
+
+- Protocolo `SGRenderer` (begin/end, pushCamera, pushTransform, pushAffine,
+  pushClipRect/Polygon, pop, cullRect, drawImage, drawImageRect,
+  drawImageParallelogram, drawRect/Circle/Line/Polygon, drawText, measureText).
+  Nenhuma classe toca mais o `CGContext`.
+- `SGCoreGraphicsRenderer`: o back buffer atrás do protocolo, com
+  `SGRenderStack` (transformação + cull local), cache de quadros recortados e
+  invertidos, cull de imagens/formas/texto, texto por `SGText` (CTLine em
+  cache). `SGWindowManager` perde `drawString`/`stringWidth`/`backgroundColor`.
+- `SGViewport` (designSize 1920x1080, fit/fill/stretch/expand, visibleRect,
+  safeRect por fração e por `safeInsets` do aparelho, design↔tela) e
+  `SGCamera` (posição, zoom, rotação, bounds, lookAt/follow/reset,
+  save/restore, estado anterior para interpolação). O motor tem `viewport`,
+  `camera`, `renderer` e `clearColor`; `render()` faz mundo sob a câmera e
+  `renderHud` em design.
+- `SGColor`, `SGPaint`, `SGTextStyle` (presets hud/menu/title/caption),
+  operadores de `SGVector2D`, `CGAffineTransform.compose/inverseCullBounds`.
+- Sprites e camadas desenham pelo renderer: `SGSprite.frameRect`,
+  `SGLayer.tileRect`, camadas iteram só o `cullRect` (a área visível no
+  espaço da camada); top-down usa `pushClipPolygon` + `drawImageParallelogram`.
+  `SGFont` vira objeto de texto do HUD.
+- Host: `SGSurfaceView` converte toques para design pelo viewport e reporta a
+  área segura (`onSafeAreaChange`); `GameViewController` liga os dois.
+- Cenas reescritas em coordenadas de design: abertura, menu, créditos,
+  controles em 1920x1080; jogo com mundo 960x540 e câmera 2x, HUD no
+  safeRect; iso e top-down enquadrados pela câmera. Nenhuma cena lê o tamanho
+  da tela.
+- Módulo `SGames2DTesting`: `SGRecordingRenderer`, `SGDrawCall`,
+  `SGDrawListFormat`, `SGDrawList` no formato textual do Dart; `expectDrawList`
+  com `UPDATE_GOLDENS=1`. O golden `scene_camera_hud` do repositório Dart passa
+  byte a byte no Swift; goldens próprios para menu e controles.
+- `RenderTests`: viewport (iPhone, iPad, expand, zona segura), câmera, cull da
+  pilha, formato de números, goldens, cull do CoreGraphics.
+
 ## 1.3.0 — Fase 2: laço de passo fixo numa só thread
 
 - `SGEngine` sem thread própria: o host chama `tick(dt)` por quadro da tela.

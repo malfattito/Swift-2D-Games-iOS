@@ -69,10 +69,17 @@ final class GameViewController: UIViewController
 		let engine = SGEngine(width: tela.width, height: tela.height, offscreen: false)
 		registerScenes(engine)
 
-		//A SUPERFICIE MANDA O TAMANHO DELA; O MOTOR REFAZ O BACK BUFFER
+		//A SUPERFICIE MANDA O TAMANHO DELA; O MOTOR REFAZ O BACK BUFFER E O
+		//VIEWPORT RECALCULA A ESCALA DO DESIGN (1920x1080) PARA A TELA. OS
+		//TOQUES CHEGAM AO MOTOR JA EM UNIDADES DE DESIGN; A AREA SEGURA
+		//(NOTCH, INDICADOR) VIRA O safeRect DO HUD
 		surface.touchScreen = engine.touchScreen
+		surface.viewport = engine.viewport
 		surface.onResize = { [weak engine] largura, altura in
 			engine?.windowManager?.requestResolution(largura, altura)
+		}
+		surface.onSafeAreaChange = { [weak engine] insets in
+			engine?.viewport.safeInsets = insets
 		}
 		engine.windowManager?.surface = surface
 

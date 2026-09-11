@@ -25,6 +25,13 @@ public final class SGEngine
 	public var currentLevel: SGLevel?
 	private var vetLevels: [SGLevel] = []
 
+	//Resolucao de design e como ela cai na tela; a camera do mundo; o renderer
+	//(o back buffer CoreGraphics por padrao, o gravador nos testes)
+	public let viewport: SGViewport
+	public let camera: SGCamera
+	public var renderer: SGRenderer
+	public var clearColor = SGColor.black
+
 	//Laco de passo fixo e relogio (o relogio so mede o trabalho do quadro; o
 	//dt vem do host)
 	public let loop = SGGameLoop()
@@ -55,9 +62,14 @@ public final class SGEngine
 	*Parameters: Int, Int, Bool
 	*Return: None
 	************************************************************/
-	public init(width: Int = 800, height: Int = 600, offscreen: Bool = false)
+	public init(width: Int = 800, height: Int = 600, offscreen: Bool = false,
+	            designSize: CGSize = CGSize(width: 1920, height: 1080), policy: SGViewportPolicy = .fit)
 	{
-		windowManager = SGWindowManager(width: width, height: height, offscreen: offscreen)
+		let window = SGWindowManager(width: width, height: height, offscreen: offscreen)
+		windowManager = window
+		viewport = SGViewport(designSize: designSize, screenSize: CGSize(width: width, height: height), policy: policy)
+		camera = SGCamera(viewport: viewport)
+		renderer = SGCoreGraphicsRenderer(window: window)
 		SGTimeManager.fixedDeltaTime = loop.fixedDeltaTime
 
 		showStats = ProcessInfo.processInfo.environment["SG_STATS"] == "1"
@@ -102,6 +114,7 @@ public final class SGEngine
 		}
 
 		currentLevel?.free()
+		camera.reset()
 		currentLevel = vetLevels[levelIndex]
 		currentLevel?.initScene()
 
@@ -151,8 +164,12 @@ public final class SGEngine
 		let delta = min(maxFrameDelta, max(0, frameDelta))
 
 		//A SUPERFICIE MANDA O TAMANHO DELA (no iOS, a tela inteira). A TROCA DO
-		//BACK BUFFER ACONTECE AQUI, ENTRE DOIS QUADROS, NUNCA NO MEIO DE UM
-		windowManager?.applyPendingResolution()
+		//BACK BUFFER ACONTECE AQUI, ENTRE DOIS QUADROS, NUNCA NO MEIO DE UM; O
+		//VIEWPORT RECALCULA A ESCALA DO DESIGN PARA A TELA NOVA
+		if let window = windowManager, window.applyPendingResolution()
+		{
+			viewport.resize(CGSize(width: window.width, height: window.height))
+		}
 		SGTimeManager.beginFrame()
 
 		let levelAtStart = currentLevel
@@ -169,7 +186,6 @@ public final class SGEngine
 		if steps > 0 && currentLevel != nil && currentLevel === levelAtStart
 		{
 			render()
-			windowManager?.presentFrame()
 		}
 
 		recordFrame(workMs: (clock.now() - workStart) * 1000.0, steps: steps)
@@ -213,17 +229,30 @@ public final class SGEngine
 		return true
 	}
 
+	/***********************************************************
+	*Name: render
+	*Description: one frame: the world under the camera, then the HUD in
+	*             design space, then the stats. end() presents the frame.
+	*Parameters: none
+	*Return: none
+	************************************************************/
 	private func render()
 	{
-		guard let level = currentLevel, let window = windowManager else { return }
+		guard let level = currentLevel else { return }
 
-		window.clearBackBuffer()
-		level.render()
+		renderer.interpolation = 1
+		renderer.begin(viewport: viewport, clearColor: clearColor)
+		renderer.pushCamera(camera)
+		level.render(renderer)
+		renderer.pop()
+		level.renderHud(renderer)
 
 		if showStats
 		{
-			renderStats()
+			renderStats(renderer)
 		}
+
+		renderer.end()
 	}
 
 	/***********************************************************
@@ -325,23 +354,20 @@ public final class SGEngine
 	*Parameters: none
 	*Return: none
 	************************************************************/
-	private func renderStats()
+	private func renderStats(_ renderer: SGRenderer)
 	{
-		guard let window = windowManager else { return }
-
 		let budgetMs = loop.fixedDeltaTime * 1000.0
 		let line = String(format: "FPS %d  passos %d  %.1f ms  pico %.1f / %.1f ms",
 		                  currentFps, currentSteps, lastWorkMs, peakWorkMs, budgetMs)
 
-		let g = window.context
-		g.saveGState()
-		g.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.63))
-		g.fill(CGRect(x: 4, y: 4, width: 330, height: 22))
-		g.restoreGState()
-
+		let safe = viewport.safeRect
 		let color = peakWorkMs > budgetMs
-			? CGColor(red: 1, green: 0.2, blue: 0.2, alpha: 1)
-			: CGColor(red: 0.3, green: 1, blue: 0.4, alpha: 1)
-		window.drawString(line, 10, 20, size: 14, color: color)
+			? SGColor(red: 1, green: 0.2, blue: 0.2)
+			: SGColor(red: 0.3, green: 1, blue: 0.4)
+
+		renderer.drawRect(CGRect(x: safe.minX, y: safe.minY, width: 720, height: 40),
+		                  .fill(SGColor(red: 0, green: 0, blue: 0, alpha: 0.63)))
+		renderer.drawText(line, at: SGVector2D(Double(safe.minX) + 12, Double(safe.minY) + 6),
+		                  style: SGTextStyle(fontSize: 26, color: color, bold: true))
 	}
 }

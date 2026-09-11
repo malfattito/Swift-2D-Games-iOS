@@ -1,35 +1,28 @@
 //Porte da CenaCreditos do repo Java: a arte dos creditos sobe da base ate o
-//topo em 8 segundos; ao terminar, ou com ESC, volta ao menu.
+//topo em 8 segundos; ao terminar, ou com um toque, volta ao menu.
 
-import CoreGraphics
 import SGames2D
 
 final class CenaCreditos: SGLevel
 {
 	private var sprite: SGSprite?
 
+	//A ARTE (1281x651) A 1.35x OCUPA ~90% DA LARGURA DO DESIGN
+	private let zoomArte = 1.35
+
 	override func initScene()
 	{
 		//FUNDO AZUL
-		gameManager?.windowManager?.setBackgroundColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+		setBackgroundColor(SGColor(red: 0, green: 0, blue: 1))
 
-		guard let window = gameManager?.windowManager else { return }
+		guard let viewport = viewport else { return }
 
-		//A AREA DE DESENHO E A TELA DO APARELHO: A ARTE NASCE EM PROPORCAO DELA,
-		//NUNCA COM ZOOM FIXO
-		let largura = Double(window.getResolutionWidth())
-		let altura = Double(window.getResolutionHeight())
-
-		//CRIA O SPRITE ABAIXO DA TELA E O MANDA SUBIR ATE SUMIR NO TOPO. AQUI O
-		//ZOOM SO PRECISA CABER NA LARGURA (90% dela) — A ALTURA E PERCORRIDA
-		//PELA ROLAGEM
+		//CRIA O SPRITE ABAIXO DO DESIGN E O MANDA SUBIR ATE SUMIR NO TOPO
 		let arte = createSprite(Resources.image("spr_credits"), 1, 1)
-		let zoom = largura * 0.9 / Double(arte.frameWidth)
-		arte.zoom.setXY(zoom, zoom)
-		arte.position.setX(largura / 2)
-		arte.position.setY(altura + Double(arte.frameHeight) / 2 * arte.zoom.getY())
-		arte.moveTo(8000, SGVector2D(arte.position.getX(),
-		                             -Double(arte.frameHeight) / 2 * arte.zoom.getY()))
+		arte.zoom.setXY(zoomArte, zoomArte)
+		let meiaAltura = Double(arte.frameHeight) / 2 * zoomArte
+		arte.position.setXY(viewport.center.x, viewport.height + meiaAltura)
+		arte.moveTo(8000, SGVector2D(viewport.center.x, -meiaAltura))
 		sprite = arte
 	}
 

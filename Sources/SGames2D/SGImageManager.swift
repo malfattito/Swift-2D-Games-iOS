@@ -76,7 +76,7 @@ public enum SGImageManager
 	*Parameters: Int, Int
 	*Return: SGImage
 	************************************************************/
-	public static func placeholder(width: Int, height: Int) -> SGImage
+	public static func placeholder(width: Int, height: Int, id: String = "placeholder") -> SGImage
 	{
 		let w = max(1, width)
 		let h = max(1, height)
@@ -97,7 +97,7 @@ public enum SGImageManager
 			                  space: CGColorSpaceCreateDeviceRGB(),
 			                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
 			                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
-			return SGImage(cgImage: img)
+			return SGImage(cgImage: img, id: id)
 		}
 
 		let magenta = CGColor(red: 1, green: 0, blue: 1, alpha: 1)
@@ -117,6 +117,6 @@ public enum SGImageManager
 			y += square
 		}
 
-		return SGImage(cgImage: g.makeImage()!)
+		return SGImage(cgImage: g.makeImage()!, id: id)
 	}
 }

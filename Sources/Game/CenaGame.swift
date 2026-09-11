@@ -1,5 +1,7 @@
 //Porte da CenaGame do repo Java: o shoot-'em-up completo. Mantido o estilo do
-//jogo (portugues, comentarios em maiusculas) do original.
+//jogo (portugues, comentarios em maiusculas) do original. O MUNDO tem 960x540
+//(a camera a 2x o leva ao design de 1920x1080, como no motor Dart); o HUD e
+//desenhado em unidades de design, dentro do safeRect do viewport.
 
 import CoreGraphics
 import Foundation
@@ -23,9 +25,13 @@ final class CenaGame: SGLevel
 	private var pontosTemporarios = 0
 	private var gameOver = false
 
-	//TAMANHO DA AREA DE DESENHO (A TELA DO APARELHO), LIDO EM initScene
-	private var largura = 0.0
-	private var altura = 0.0
+	//O MUNDO VISTO PELA CAMERA (960x540 a 2x) E O LAYOUT DO HUD, EM DESIGN
+	private let largura = 960.0
+	private let altura = 540.0
+	private let zoomCamera = 2.0
+	private let zoomBotaoSair = 0.45
+	private let corpoHud = 48.0
+	private let amarelo = SGColor.yellow
 
 	private var musica: SGMusic?
 	private var effect: SGSoundEffect?
@@ -71,13 +77,11 @@ final class CenaGame: SGLevel
 		tempoInvencivel = SGTimer(0)
 
 		//COR DE FUNDO DA CENA
-		gameManager?.windowManager?.setBackgroundColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+		setBackgroundColor(.black)
 
-		//A AREA DE DESENHO E A TELA DO APARELHO: NADA AQUI PODE SUPOR UM TAMANHO
-		//FIXO. AS MEDIDAS SAO GUARDADAS PARA O HUD E PARA O SURGIMENTO DOS INIMIGOS
-		guard let window = gameManager?.windowManager else { return }
-		largura = Double(window.getResolutionWidth())
-		altura = Double(window.getResolutionHeight())
+		//A CAMERA MOSTRA O MUNDO DE 960x540 A PARTIR DA ORIGEM
+		camera?.zoom = zoomCamera
+		camera?.lookAt(SGVector2D(largura / 2, altura / 2))
 
 		//CRIA O SPRITE DO JOGADOR E ADICIONA A ANIMACAO
 		let jogador = createSprite(Resources.image("spr_airplane"), 1, 4)
@@ -92,26 +96,28 @@ final class CenaGame: SGLevel
 		camada.setSpeed(SGVector2D(0, 10))
 		layer = camada
 
-		//BOTAO DE ENCERRAR NO CANTO SUPERIOR ESQUERDO: DUAS ANIMACOES DE UM
-		//QUADRO (NORMAL E DESTACADO), COMO OS BOTOES DO MENU. CRIADO POR ULTIMO
-		//PARA FICAR POR CIMA DOS DEMAIS SPRITES. O TAMANHO E PROPORCIONAL A TELA
+		//BOTAO DE ENCERRAR NO CANTO SUPERIOR ESQUERDO DO HUD: DUAS ANIMACOES DE
+		//UM QUADRO (NORMAL E DESTACADO), COMO OS BOTOES DO MENU. E DESENHADO EM
+		//renderHud (em design, fora da camera), POR ISSO autoRender = false
 		let sair = createSprite(Resources.image("btn_exit"), 2, 1)
 		sair.addAnimation(1, true, 0)
 		sair.addAnimation(1, true, 1)
-
-		let zoomSair = min(largura * 0.20 / Double(sair.frameWidth),
-		                   altura * 0.10 / Double(sair.frameHeight))
-		sair.zoom.setXY(zoomSair, zoomSair)
-
-		let margem = margemBotao()
-		sair.position.setXY(margem + Double(sair.frameWidth) * zoomSair / 2,
-		                    margem + Double(sair.frameHeight) * zoomSair / 2)
+		sair.zoom.setXY(zoomBotaoSair, zoomBotaoSair)
+		sair.autoRender = false
 		botaoSair = sair
+		posicionaBotaoSair()
 	}
 
-	//MARGEM DO BOTAO DE ENCERRAR ATE O CANTO DA TELA: UMA FRACAO DA ALTURA, PARA
-	//FICAR IGUAL EM QUALQUER APARELHO
-	private func margemBotao() -> Double { return altura * 0.04 }
+	//O BOTAO ENCOSTA NO CANTO DA ZONA SEGURA (notch, indicador), COM MARGEM
+	private func posicionaBotaoSair()
+	{
+		guard let sair = botaoSair, let safe = viewport?.safeRect else { return }
+		let margem = margemHud()
+		sair.position.setXY(Double(safe.minX) + margem + Double(sair.frameWidth) * zoomBotaoSair / 2,
+		                    Double(safe.minY) + margem + Double(sair.frameHeight) * zoomBotaoSair / 2)
+	}
+
+	private func margemHud() -> Double { return 24 }
 
 	private func configuraPontos()
 	{
@@ -127,34 +133,33 @@ final class CenaGame: SGLevel
 		pontosStr += "\(pontos % 10)"
 	}
 
-	//RESCREVE O METODO DE DESENHO DA CENA
-	override func render()
+	//O HUD, EM UNIDADES DE DESIGN E DENTRO DA ZONA SEGURA: BOTAO DE ENCERRAR,
+	//VIDAS, PONTOS E A MENSAGEM DE GAME OVER
+	override func renderHud(_ renderer: SGRenderer)
 	{
-		super.render()
+		super.renderHud(renderer)
 
-		guard let window = gameManager?.windowManager else { return }
-		let amarelo = CGColor(red: 1, green: 1, blue: 0, alpha: 1)
+		guard let viewport = viewport else { return }
+		let safe = viewport.safeRect
+		let margem = margemHud()
+		let hud = SGTextStyle(fontSize: corpoHud, color: amarelo, bold: true)
 
-		//O HUD ACOMPANHA A TELA: CORPO DA LETRA E POSICOES EM PROPORCAO DELA
-		let corpo = CGFloat(altura * 0.045)
-		let margem = margemBotao()
-		let linha = margem + Double(corpo)
+		//A ZONA SEGURA PODE MUDAR (abrir/fechar o aparelho): REPOSICIONA
+		posicionaBotaoSair()
+		botaoSair?.render(renderer)
 
 		//AS VIDAS FICAM A DIREITA DO BOTAO DE ENCERRAR, PARA NAO SOBREPOR
 		let depoisDoBotao = (botaoSair.map { $0.position.getX() + Double($0.frameWidth) * $0.zoom.getX() / 2 } ?? 0) + margem
-		window.drawString("VIDAS: \(totalVidas)", depoisDoBotao, linha, size: corpo, color: amarelo)
+		let linha = Double(safe.minY) + margem
+		renderer.drawText("VIDAS: \(totalVidas)", at: SGVector2D(depoisDoBotao, linha), style: hud)
 
-		//OS PONTOS FICAM ENCOSTADOS NA BORDA DIREITA
-		let larguraPontos = window.stringWidth(pontosStr, size: corpo)
-		window.drawString(pontosStr, largura - margem - larguraPontos, linha, size: corpo, color: amarelo)
+		//OS PONTOS FICAM ENCOSTADOS NA BORDA DIREITA DA ZONA SEGURA
+		renderer.drawText(pontosStr, at: SGVector2D(Double(safe.maxX) - margem, linha), style: hud.with(align: .right))
 
-		//A MENSAGEM PRECISA SER ESCRITA AQUI: O QUE E DESENHADO EM execute()
-		//E APAGADO PELA LIMPEZA DA TELA ANTES DA CENA SER DESENHADA
 		if gameOver
 		{
-			let mensagem = "GAME OVER! - TOQUE PARA REINICIAR"
-			let larguraMensagem = window.stringWidth(mensagem, size: corpo)
-			window.drawString(mensagem, (largura - larguraMensagem) / 2, altura / 2, size: corpo, color: amarelo)
+			renderer.drawText("GAME OVER! - TOQUE PARA REINICIAR", at: viewport.center,
+			                  style: hud.with(align: .center))
 		}
 	}
 
@@ -227,17 +232,15 @@ final class CenaGame: SGLevel
 
 	private func atualizaInimigos()
 	{
-		guard let window = gameManager?.windowManager else { return }
-
 		for inimigo in vetInimigos
 		{
 			inimigo.position.setX(inimigo.position.getX() + 20 * inimigo.direction.getX())
 			inimigo.position.setY(inimigo.position.getY() + 20 * inimigo.direction.getY())
 
-			//SE JA SAIU DA TELA, SETA A VISIBILIDADE DO SPRITE COMO FALSO
+			//SE JA SAIU DO MUNDO, SETA A VISIBILIDADE DO SPRITE COMO FALSO
 			if inimigo.position.getX() < -Double(inimigo.frameWidth) ||
-			   inimigo.position.getX() > Double(window.width + inimigo.frameWidth) ||
-			   inimigo.position.getY() > Double(window.height + inimigo.frameHeight)
+			   inimigo.position.getX() > largura + Double(inimigo.frameWidth) ||
+			   inimigo.position.getY() > altura + Double(inimigo.frameHeight)
 			{
 				inimigo.visible = false
 			}
@@ -446,10 +449,7 @@ final class CenaGame: SGLevel
 
 	private func trataEventos()
 	{
-		guard let aviao = aviao,
-		      let engine = gameManager,
-		      let window = engine.windowManager
-		else
+		guard let aviao = aviao, let engine = gameManager else
 		{
 			return
 		}
@@ -470,9 +470,9 @@ final class CenaGame: SGLevel
 		//aparelho parado. Os SINAIS calibram a orientacao real: o eixo Y do
 		//acelerometro cresce para o lado oposto ao movimento esperado na tela,
 		//entao o horizontal entra invertido (sinalX = -1).
-		//A SENSIBILIDADE E PROPORCIONAL A LARGURA DA TELA: O MESMO GESTO ATRAVESSA
-		//A MESMA FRACAO DA TELA EM QUALQUER APARELHO
-		let sensibilidade = Double(window.width) * 0.075
+		//A SENSIBILIDADE E PROPORCIONAL A LARGURA DO MUNDO: O MESMO GESTO
+		//ATRAVESSA A MESMA FRACAO DA TELA EM QUALQUER APARELHO
+		let sensibilidade = largura * 0.075
 		let zonaMorta = 0.05
 		let sinalX = -1.0
 		let sinalY = 1.0
@@ -490,18 +490,18 @@ final class CenaGame: SGLevel
 		{
 			aviao.position.setX(halfW)
 		}
-		else if aviao.position.getX() > Double(window.width) - halfW
+		else if aviao.position.getX() > largura - halfW
 		{
-			aviao.position.setX(Double(window.width) - halfW)
+			aviao.position.setX(largura - halfW)
 		}
 
 		if aviao.position.getY() < halfH
 		{
 			aviao.position.setY(halfH)
 		}
-		else if aviao.position.getY() > Double(window.height) - halfH
+		else if aviao.position.getY() > altura - halfH
 		{
-			aviao.position.setY(Double(window.height) - halfH)
+			aviao.position.setY(altura - halfH)
 		}
 	}
 }

@@ -38,50 +38,47 @@ public final class SGOrthoLayer: SGLayer
 	*Parameters: none
 	*Return: none
 	************************************************************/
-	public override func render()
+	public override func render(_ renderer: SGRenderer)
 	{
-		guard isReadyToRender(),
-		      let engine = gameManager,
-		      let window = engine.windowManager
-		else
-		{
-			return
-		}
+		guard isReadyToRender() else { return }
 
-		let g = window.context
+		//A area visivel no espaco da camada: com a camera, nao e mais a tela
+		let cull = renderer.cullRect
+		guard !cull.isNull, !cull.isEmpty else { return }
+
 		let blockW = blockSize.getX()
 		let blockH = blockSize.getY()
 		let layerSizeX = Int(layerSize.getX())
 		let layerSizeY = Int(layerSize.getY())
+		let minX = Double(cull.minX)
+		let minY = Double(cull.minY)
+		let maxX = Double(cull.maxX)
+		let maxY = Double(cull.maxY)
 
-		//Comeca pelo primeiro bloco que toca a borda esquerda/superior da tela,
-		//seja o offset positivo ou negativo (com offset negativo grande o laco
-		//antigo comecava muito fora da tela e desenhava colunas invisiveis)
-		let startX = SGOrthoLayer.firstVisibleBlock(offset.getX(), blockW, layerSizeX)
-		let startY = SGOrthoLayer.firstVisibleBlock(offset.getY(), blockH, layerSizeY)
+		//Comeca pelo primeiro bloco que toca a borda esquerda/superior da area
+		//visivel, seja o offset positivo ou negativo
+		let startX = SGOrthoLayer.firstVisibleBlock(offset.getX() - minX, blockW, layerSizeX)
+		let startY = SGOrthoLayer.firstVisibleBlock(offset.getY() - minY, blockH, layerSizeY)
 
 		var xBlock = startX.block
 		var yBlock = startY.block
-		var offsetX = startX.screen
-		var offsetY = startY.screen
+		var offsetX = minX + startX.screen
+		var offsetY = minY + startY.screen
 		let xPosition = offsetX
 		let xStart = xBlock
 
-		let screenWidth = Double(window.getResolutionWidth())
-		let screenHeight = Double(window.getResolutionHeight())
-
-		while offsetY < screenHeight
+		while offsetY < maxY
 		{
 			xBlock = xStart
 			offsetX = xPosition
 
-			while offsetX < screenWidth
+			while offsetX < maxX
 			{
 				let blockIndex = xBlock + (yBlock * layerSizeX)
 
 				if blockIndex < vetBlocks.count, let frame = vetBlocks[blockIndex]
 				{
-					drawBlock(frame, Int(offsetX), Int(offsetY), g)
+					drawBlock(renderer, frame, offsetX, offsetY)
 				}
 
 				xBlock = (xBlock + 1) % layerSizeX

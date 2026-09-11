@@ -1,7 +1,6 @@
-//Demonstracao da camada isometrica (Fase 4). O jogo de amostra nao usa esta
-//projecao; a cena existe so para exercita-la e verifica-la. ESC volta ao menu.
+//Demonstracao da camada isometrica. O jogo de amostra nao usa esta projecao; a
+//cena existe so para exercita-la e verifica-la. Um toque volta ao menu.
 
-import CoreGraphics
 import SGames2D
 
 final class CenaIso: SGLevel
@@ -10,15 +9,19 @@ final class CenaIso: SGLevel
 
 	override func initScene()
 	{
-		gameManager?.windowManager?.setBackgroundColor(CGColor(red: 0.06, green: 0.08, blue: 0.10, alpha: 1))
+		setBackgroundColor(SGColor(red: 0.06, green: 0.08, blue: 0.10))
 
-		//O MESMO TILESET E MAPA DO JOGO, PROJETADOS EM LOSANGOS
+		//O MESMO TILESET E MAPA DO JOGO, PROJETADOS EM LOSANGOS, A 2X PELA CAMERA
 		let camada = createIsoLayer(Resources.image("spr_elements"),
 		                            Resources.image("lay_level", "bmp"),
 		                            coresDoMapa(), SGVector2D(32, 32), true)
-		//DESLOCA PARA O MAPA CAIR NO MEIO DA TELA
-		camada.offset.setXY(400, 40)
+		//O TOPO DO LOSANGO DA CELULA (0, 0) NO MEIO DA LARGURA DO MUNDO
+		camada.offset.setXY(480, 20)
 		layer = camada
+
+		//A CAMERA MOSTRA UM MUNDO DE 960x540, COMO NO JOGO
+		camera?.zoom = 2
+		camera?.lookAt(SGVector2D(480, 270))
 	}
 
 	override func execute()

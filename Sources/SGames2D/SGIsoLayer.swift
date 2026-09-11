@@ -50,16 +50,13 @@ public final class SGIsoLayer: SGLayer
 	*Parameters: none
 	*Return: none
 	************************************************************/
-	public override func render()
+	public override func render(_ renderer: SGRenderer)
 	{
-		guard isReadyToRender(),
-		      let window = gameManager?.windowManager
-		else
-		{
-			return
-		}
+		guard isReadyToRender() else { return }
 
-		let g = window.context
+		let cull = renderer.cullRect
+		guard !cull.isNull, !cull.isEmpty else { return }
+
 		let halfWidth = blockSize.getX() / 2.0
 		let halfHeight = blockSize.getY() / 2.0
 		let blockWidth = blockSize.getX()
@@ -69,18 +66,16 @@ public final class SGIsoLayer: SGLayer
 		let columns = Int(layerSize.getX())
 		let lines = Int(layerSize.getY())
 
-		let screenWidth = Double(window.getResolutionWidth())
-		let screenHeight = Double(window.getResolutionHeight())
-
-		//A soma coluna+linha define o y da faixa. So interessam as que tocam a tela.
-		let firstDepth = Int(((-blockHeight - offsetY) / halfHeight).rounded(.down))
-		let lastDepth = Int(((screenHeight - offsetY) / halfHeight).rounded(.up))
+		//A soma coluna+linha define o y da faixa. So interessam as que tocam a
+		//area visivel (o cull do renderer, no espaco da camada).
+		let firstDepth = Int(((Double(cull.minY) - blockHeight - offsetY) / halfHeight).rounded(.down))
+		let lastDepth = Int(((Double(cull.maxY) - offsetY) / halfHeight).rounded(.up))
 
 		for depth in firstDepth ... max(firstDepth, lastDepth)
 		{
-			let firstColumn = (Double(depth) + (-blockWidth - offsetX) / halfWidth) / 2.0
-			let lastColumn = (Double(depth) + (screenWidth - offsetX) / halfWidth) / 2.0
-			let y = Int(offsetY + Double(depth) * halfHeight)
+			let firstColumn = (Double(depth) + (Double(cull.minX) - blockWidth - offsetX) / halfWidth) / 2.0
+			let lastColumn = (Double(depth) + (Double(cull.maxX) - offsetX) / halfWidth) / 2.0
+			let y = offsetY + Double(depth) * halfHeight
 
 			let colStart = Int(firstColumn.rounded(.down))
 			let colEnd = Int(lastColumn.rounded(.up))
@@ -92,10 +87,10 @@ public final class SGIsoLayer: SGLayer
 				let line = depth - column
 				let blockIndex = SGLayer.wrap(column, columns) + SGLayer.wrap(line, lines) * columns
 
-				guard let frame = vetBlocks[blockIndex] else { continue }
+				guard blockIndex < vetBlocks.count, let frame = vetBlocks[blockIndex] else { continue }
 
-				let x = Int(offsetX + Double(column - line) * halfWidth)
-				drawBlock(frame, x, y, g)
+				let x = offsetX + Double(column - line) * halfWidth
+				drawBlock(renderer, frame, x, y)
 			}
 		}
 	}

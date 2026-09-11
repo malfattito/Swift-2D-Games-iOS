@@ -28,7 +28,8 @@ Sources/
   AppiOS/              App iOS (UIKit) — só no alvo Xcode
     AppDelegate.swift          @main, cria a janela e o GameViewController
     GameViewController.swift   Liga motor + superfície + toque + sensores + ciclo de vida
-Tests/SGames2DTests/   Testes headless (swift test): cenas, motor, núcleo
+  SGames2DTesting/     SGRecordingRenderer + listas de desenho (formato dos goldens Dart)
+Tests/SGames2DTests/   Testes headless (swift test): cenas, motor, núcleo, goldens
 tool/check_core_imports.sh  Falha se core/jogo importarem frameworks de plataforma
 docs/ARCHITECTURE.md   Camadas, quadro, threads, testes
 Package.swift          Compila e testa o código COMPARTILHADO (macOS host)
@@ -73,6 +74,9 @@ swiftlint lint --strict         # estilo (config em .swiftlint.yml)
 O CI (`.github/workflows/ci.yml`) roda tudo isso e o build do app no simulador.
 
 ## Controles (iOS)
+
+As cenas são escritas em unidades de design (1920x1080) e o viewport as leva a
+qualquer tela com letterbox (`fit`); o HUD fica dentro da zona segura.
 
 - **Menu / seleção:** toque na tela (a mira segue o dedo, o toque seleciona).
   O botão de sair volta à tela de abertura (um app iOS não se encerra sozinho).

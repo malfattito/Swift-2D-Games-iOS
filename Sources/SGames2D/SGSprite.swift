@@ -11,7 +11,6 @@ import Foundation
 public final class SGSprite
 {
 	//Class attributes
-	private var vetQuads: [CGImage] = []
 	private var currentAnimation: Int = -1
 	private var mirror: Bool = false
 	private let countLines: Int
@@ -75,21 +74,16 @@ public final class SGSprite
 		imageHeight = image.imageHeight
 		frameWidth = imageWidth / countColumns
 		frameHeight = imageHeight / countLines
+	}
 
-		//Pre-recorta cada quadro, como o JGSprite fazia com BufferedImages
-		vetQuads = []
-		for index in 0 ..< (countLines * countColumns)
-		{
-			let fx = (index % countColumns) * frameWidth
-			let fy = (index / countColumns) * frameHeight
-			let rect = CGRect(x: fx, y: fy, width: frameWidth, height: frameHeight)
+	public var frameCount: Int { return countLines * countColumns }
 
-			if let quad = image.frame(rect)
-			{
-				//Pre-invertido para o back buffer y-down: render desenha sem flip local
-				vetQuads.append(SGImage.flippedVertically(quad))
-			}
-		}
+	//Retangulo do quadro na folha de sprites (o renderer recorta e cacheia)
+	public func frameRect(_ index: Int) -> CGRect
+	{
+		let i = min(max(0, index), max(0, frameCount - 1))
+		return CGRect(x: (i % countColumns) * frameWidth, y: (i / countColumns) * frameHeight,
+		              width: frameWidth, height: frameHeight)
 	}
 
 	public func setMirror(_ mirror: Bool) { self.mirror = mirror }
@@ -273,76 +267,23 @@ public final class SGSprite
 	*Parameters: none / SGVector2D
 	*Return: none
 	************************************************************/
-	public func render()
+	public func render(_ renderer: SGRenderer)
 	{
-		render(position)
+		render(renderer, at: position)
 	}
 
-	public func render(_ position: SGVector2D)
+	//Desenha o quadro corrente ancorado no centro de `position`: espelho e
+	//zoom pela escala, rotacao pelo angulo. O renderer faz o culling.
+	public func render(_ renderer: SGRenderer, at position: SGVector2D)
 	{
-		guard visible, !vetQuads.isEmpty,
-		      let engine = gameManager,
-		      let g = engine.windowManager?.context
-		else
+		guard visible, let image = spriteImage, frameCount > 0 else
 		{
 			return
 		}
 
-		//Nao adianta enviar para o Core Graphics o que cai fora da tela
-		if isOffScreen(position)
-		{
-			return
-		}
-
-		let quad = vetQuads[getRenderFrameIndex()]
-		let fw = CGFloat(frameWidth)
-		let fh = CGFloat(frameHeight)
-
-		g.saveGState()
-		//O contexto esta em y-para-baixo (origem no topo, como o Java2D). Monta
-		//a mesma transformacao do JGSprite: centro na posicao, rotaciona,
-		//escala (espelha) e translada meio quadro para a origem ficar no canto
-		//superior esquerdo da imagem.
-		g.translateBy(x: CGFloat(position.x), y: CGFloat(position.y))
-		g.rotate(by: angle)
-		g.scaleBy(x: mirror ? -CGFloat(zoom.x) : CGFloat(zoom.x), y: CGFloat(zoom.y))
-		g.translateBy(x: -fw / 2.0, y: -fh / 2.0)
-
-		//O quadro ja e pre-invertido no fatiamento, entao um unico draw o poe em
-		//pe no contexto y-down, sem o flip local que havia aqui
-		g.draw(quad, in: CGRect(x: 0, y: 0, width: fw, height: fh))
-
-		g.restoreGState()
-	}
-
-	/***********************************************************
-	*Name: isOffScreen
-	*Description: tells if the sprite falls completely outside the drawing area
-	*Parameters: SGVector2D
-	*Return: Bool
-	************************************************************/
-	private func isOffScreen(_ position: SGVector2D) -> Bool
-	{
-		guard let window = gameManager?.windowManager else
-		{
-			return false
-		}
-
-		var halfWidth = abs(Double(frameWidth) * zoom.x) / 2.0
-		var halfHeight = abs(Double(frameHeight) * zoom.y) / 2.0
-
-		//Girado, o sprite ocupa ate a propria diagonal em cada eixo
-		if angle != 0.0
-		{
-			let radius = (halfWidth * halfWidth + halfHeight * halfHeight).squareRoot()
-			halfWidth = radius
-			halfHeight = radius
-		}
-
-		return (position.x + halfWidth < 0) ||
-		       (position.y + halfHeight < 0) ||
-		       (position.x - halfWidth > Double(window.getResolutionWidth())) ||
-		       (position.y - halfHeight > Double(window.getResolutionHeight()))
+		renderer.drawImage(image, source: frameRect(getRenderFrameIndex()), position: position,
+		                   anchor: .half, scale: zoom, rotation: Double(angle),
+		                   flipX: mirror, flipY: false, opacity: 1)
 	}
 
 	private func getRenderFrameIndex() -> Int
@@ -353,17 +294,9 @@ public final class SGSprite
 		}
 
 		let frameIndex = vetAnim[currentAnimation].getCurrentFrameIndex()
-
-		return (frameIndex >= 0 && frameIndex < vetQuads.count) ? frameIndex : 0
+		return (frameIndex >= 0 && frameIndex < frameCount) ? frameIndex : 0
 	}
 
-	/***********************************************************
-	*Name: collide
-	*Description: axis-aligned box overlap test, done directly on the
-	*             coordinates to avoid allocating a rectangle per pair
-	*Parameters: SGSprite
-	*Return: Bool
-	************************************************************/
 	/***********************************************************
 	*Name: contains
 	*Description: is the point inside the sprite's box? Centre at position,

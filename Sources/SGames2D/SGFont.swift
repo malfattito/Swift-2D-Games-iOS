@@ -1,17 +1,13 @@
 /***********************************************************************
 *Name: SGFont
-*Description: a line of text on the screen. Holds the typeface, the size, the
-*             colour and where it sits, so a scene stops carrying that state in
-*             loose variables and stops measuring by hand to centre a line.
-*
-*             The level renders its texts after the layers and the sprites, so
-*             a text is always over the scene.
+*Description: a text object of the scene (the JGFont of the Java engine):
+*             position, text, colour, alignment and font. Drawn by the
+*             renderer in the HUD pass, in design units.
 *Author: Silvano Malfatti
-*Date: 22/07/26
+*Date: 01/05/20
 ************************************************************************/
 
 import CoreGraphics
-import CoreText
 import Foundation
 
 public final class SGFont
@@ -29,104 +25,60 @@ public final class SGFont
 	//Class attributes
 	public var position = SGVector2D(0, 0)
 	public var text = ""
-	public var color: CGColor = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+	public var color = SGColor.white
 	public var alignment = SGFont.LEFT
 	public var visible = true
 	public var autoRender = true
 
 	public weak var gameManager: SGEngine?
-	private var font: CTFont
+	private var family: String
+	private var fontStyle: Int
+	private var size: Int
 
-	/***********************************************************
-	*Name: SGFont
-	*Description: constructor
-	*Parameters: SGEngine, String, Int, Int
-	*Return: none
-	************************************************************/
 	init(_ manager: SGEngine?, _ family: String, _ style: Int, _ size: Int)
 	{
 		gameManager = manager
-		font = SGFont.makeFont(family, style, size)
-	}
-
-	private static func makeFont(_ family: String, _ style: Int, _ size: Int) -> CTFont
-	{
-		//Resolve o estilo por traits, para casar com o Font.BOLD/ITALIC do Java
-		var traits: CTFontSymbolicTraits = []
-		if style & BOLD != 0 { traits.insert(.traitBold) }
-		if style & ITALIC != 0 { traits.insert(.traitItalic) }
-
-		let base = CTFontCreateWithName(family as CFString, CGFloat(size), nil)
-
-		if traits.isEmpty
-		{
-			return base
-		}
-
-		return CTFontCreateCopyWithSymbolicTraits(base, CGFloat(size), nil, traits, traits) ?? base
+		self.family = family
+		fontStyle = style
+		self.size = size
 	}
 
 	public func setFont(_ family: String, _ style: Int, _ size: Int)
 	{
-		font = SGFont.makeFont(family, style, size)
+		self.family = family
+		fontStyle = style
+		self.size = size
 	}
 
 	public func setSize(_ size: Int)
 	{
-		font = CTFontCreateCopyWithAttributes(font, CGFloat(size), nil, nil)
+		self.size = size
 	}
 
-	/***********************************************************
-	*Name: getWidth
-	*Description: how wide the text is on screen. Unlike the Java engine, Core
-	*             Text can measure even before the window exists.
-	*Parameters: none
-	*Return: Double
-	************************************************************/
+	//O estilo que o renderer recebe
+	public var style: SGTextStyle
+	{
+		let align: SGTextAlign = alignment == SGFont.CENTER ? .center : (alignment == SGFont.RIGHT ? .right : .left)
+		return SGTextStyle(fontSize: Double(size), color: color, fontFamily: family,
+		                   bold: fontStyle & SGFont.BOLD != 0, italic: fontStyle & SGFont.ITALIC != 0, align: align)
+	}
+
 	public func getWidth() -> Double
 	{
-		if text.isEmpty
-		{
-			return 0
-		}
-
-		let line = makeLine()
-		return CTLineGetTypographicBounds(line, nil, nil, nil)
+		return SGText.measure(text, style: style).width
 	}
 
-	/***********************************************************
-	*Name: getHeight
-	*Description: from the top of the tallest letter to the bottom of the ones
-	*             that hang below the line
-	*Parameters: none
-	*Return: Double
-	************************************************************/
 	public func getHeight() -> Double
 	{
-		return Double(CTFontGetAscent(font) + CTFontGetDescent(font))
+		let m = SGText.measure(text, style: style)
+		return m.ascent + m.descent
 	}
 
-	/***********************************************************
-	*Name: getLeft
-	*Description: where the first letter starts, depending on the alignment.
-	*             Rounded down, matching (width - textWidth) / 2.
-	*Parameters: none
-	*Return: Int
-	************************************************************/
 	public func getLeft() -> Int
 	{
 		let x = position.getX()
-
-		if alignment == SGFont.CENTER
-		{
-			return Int((x - getWidth() / 2.0).rounded(.down))
-		}
-
-		if alignment == SGFont.RIGHT
-		{
-			return Int((x - getWidth()).rounded(.down))
-		}
-
+		if alignment == SGFont.CENTER { return Int((x - getWidth() / 2.0).rounded(.down)) }
+		if alignment == SGFont.RIGHT { return Int((x - getWidth()).rounded(.down)) }
 		return Int(x.rounded(.down))
 	}
 
@@ -140,60 +92,20 @@ public final class SGFont
 		position.setXY(x, y)
 	}
 
-	/***********************************************************
-	*Name: centerOnScreen
-	*Description: puts the text in the middle of the drawing area, keeping the
-	*             baseline it rests on
-	*Parameters: Double
-	*Return: none
-	************************************************************/
+	//Centraliza na largura do design, na altura pedida
 	public func centerOnScreen(_ y: Double)
 	{
 		alignment = SGFont.CENTER
-
-		if let window = gameManager?.windowManager
-		{
-			setPosition(Double(window.getResolutionWidth()) / 2.0, y)
-		}
+		setPosition(gameManager?.viewport.center.x ?? 0, y)
 	}
 
-	private func makeLine() -> CTLine
-	{
-		let attributes: [NSAttributedString.Key: Any] = [
-			.init(kCTFontAttributeName as String): font,
-			.init(kCTForegroundColorAttributeName as String): color
-		]
-		return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-	}
-
-	/***********************************************************
-	*Name: render
-	*Description: draws the text with y as the baseline. The back buffer is
-	*             y-down, so the glyphs are flipped locally so they are not
-	*             mirrored.
-	*Parameters: none
-	*Return: none
-	************************************************************/
-	public func render()
+	public func render(_ renderer: SGRenderer)
 	{
 		if !visible || text.isEmpty
 		{
 			return
 		}
 
-		guard let g = gameManager?.windowManager?.context else
-		{
-			return
-		}
-
-		let line = makeLine()
-
-		g.saveGState()
-		g.textMatrix = .identity
-		g.translateBy(x: CGFloat(getLeft()), y: CGFloat(position.getY()))
-		g.scaleBy(x: 1, y: -1)
-		g.textPosition = .zero
-		CTLineDraw(line, g)
-		g.restoreGState()
+		renderer.drawText(text, at: position, style: style)
 	}
 }

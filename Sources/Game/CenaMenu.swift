@@ -1,8 +1,7 @@
 //Porte da CenaMenu do repo Java: o titulo, os quatro botoes e a mira que segue
-//o mouse. Passar o ponteiro sobre um botao troca sua animacao e toca um som;
-//clicar leva a cena correspondente.
+//o dedo. O dedo sobre um botao troca sua animacao e toca um som; o toque leva
+//a cena correspondente. Coordenadas de DESIGN (1920x1080).
 
-import CoreGraphics
 import SGames2D
 
 final class CenaMenu: SGLevel
@@ -14,47 +13,41 @@ final class CenaMenu: SGLevel
 	private var toc: SGSoundEffect?
 	private var click: SGSoundEffect?
 
+	//LAYOUT: TITULO (761x193) A 1.4x NO TOPO; BOTOES (615x135) A 0.9x EM
+	//QUATRO LINHAS DE 160 A PARTIR DE y=400
+	private let tituloY = 150.0
+	private let zoomTitulo = 1.4
+	private let primeiroBotaoY = 400.0
+	private let passoBotoes = 160.0
+	private let zoomBotao = 0.9
+
 	override func initScene()
 	{
 		//FUNDO VERDE
-		gameManager?.windowManager?.setBackgroundColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+		setBackgroundColor(SGColor(red: 0, green: 1, blue: 0))
 
 		//CARREGA OS EFEITOS DE SOM
 		click = SGSoundManager.loadSoundEffect(Resources.sound("click", "wav"))
 		toc = SGSoundManager.loadSoundEffect(Resources.sound("toc", "wav"))
 
-		//A AREA DE DESENHO E A TELA DO APARELHO: TUDO E POSICIONADO EM PROPORCAO
-		//DELA, NUNCA EM COORDENADAS FIXAS
-		guard let window = gameManager?.windowManager else { return }
-		let largura = Double(window.getResolutionWidth())
-		let altura = Double(window.getResolutionHeight())
-		let centroX = largura / 2
+		guard let viewport = viewport else { return }
+		let centroX = viewport.center.x
 
-		//SPRITE DE TITULO: OCUPA ~55% DA LARGURA, SEM PASSAR DE 20% DA ALTURA
+		//SPRITE DE TITULO
 		let titulo = createSprite(Resources.image("gametitle"), 1, 1)
-		let zoomTitulo = min(largura * 0.55 / Double(titulo.frameWidth),
-		                     altura * 0.20 / Double(titulo.frameHeight))
 		titulo.zoom.setXY(zoomTitulo, zoomTitulo)
-		titulo.position.setXY(centroX, altura * 0.13)
+		titulo.position.setXY(centroX, tituloY)
 		title = titulo
 
-		//BOTOES: DUAS ANIMACOES DE UM QUADRO (NORMAL E DESTACADO). OS QUATRO
-		//DIVIDEM A FAIXA VERTICAL ABAIXO DO TITULO; O ZOOM E O QUE COUBER TANTO
-		//NA LARGURA QUANTO NA FAIXA DE CADA UM
-		let topoBotoes = altura * 0.26
-		let faixa = altura * 0.70 / Double(names.count)
-
+		//BOTOES: DUAS ANIMACOES DE UM QUADRO (NORMAL E DESTACADO)
 		vetButtons = []
 		for index in 0 ..< names.count
 		{
 			let botao = createSprite(Resources.image(names[index]), 2, 1)
 			botao.addAnimation(1, true, 0)
 			botao.addAnimation(1, true, 1)
-
-			let zoom = min(largura * 0.34 / Double(botao.frameWidth),
-			               faixa * 0.85 / Double(botao.frameHeight))
-			botao.zoom.setXY(zoom, zoom)
-			botao.position.setXY(centroX, topoBotoes + faixa * (Double(index) + 0.5))
+			botao.zoom.setXY(zoomBotao, zoomBotao)
+			botao.position.setXY(centroX, primeiroBotaoY + passoBotoes * Double(index))
 			vetButtons.append(botao)
 		}
 
@@ -66,10 +59,8 @@ final class CenaMenu: SGLevel
 	{
 		guard let mira = mira, let touch = gameManager?.touchScreen else { return }
 
-		//A MIRA SEGUE O DEDO NA TELA (a posicao persiste o ultimo ponto tocado)
-		let ponto = touch.getPosition()
-		mira.position.setX(ponto.getX())
-		mira.position.setY(ponto.getY())
+		//A MIRA SEGUE O DEDO (a posicao persiste o ultimo ponto tocado)
+		mira.position = touch.getPosition()
 
 		//UM TOQUE CURTO SELECIONA O BOTAO SOB ELE
 		let tocou = touch.tapped()
@@ -109,5 +100,4 @@ final class CenaMenu: SGLevel
 			}
 		}
 	}
-
 }
