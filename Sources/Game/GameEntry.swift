@@ -7,9 +7,10 @@ import SGames2D
 func registerScenes(_ engine: SGEngine)
 {
 	//As cenas foram calibradas por quadro de 33 ms (velocidades "por quadro":
-	//+20 px do inimigo, -4 px do carro, o passo de zoom da abertura). Com o
-	//passo fixo de 1/30 s elas andam igual em qualquer tela; ao migrar as
-	//velocidades para unidades por segundo (Fase 4), subir para 1/60.
+	//+20 px do inimigo, o passo de zoom da abertura). Com o passo fixo de
+	//1/30 s elas andam igual em qualquer tela; as modalidades novas (gato,
+	//iso, top-down) ja usam unidades por segundo. Ao migrar o shooter e a
+	//abertura, subir para 1/60.
 	engine.fixedDeltaTime = 1.0 / 30.0
 
 	//Registro por chave tipada, na ordem do enum (setCurrentLevel(indice)
@@ -19,7 +20,7 @@ func registerScenes(_ engine: SGEngine)
 	engine.scenes.registerInstance(Cena.game.key, CenaGame())
 	engine.scenes.registerInstance(Cena.creditos.key, CenaCreditos())
 	engine.scenes.registerInstance(Cena.controles.key, CenaControles())
-	//Demonstracoes de capacidade do motor, fora do menu
 	engine.scenes.registerInstance(Cena.iso.key, CenaIso())
 	engine.scenes.registerInstance(Cena.topdown.key, CenaTopDown())
+	engine.scenes.registerInstance(Cena.gato.key, CenaGato())
 }

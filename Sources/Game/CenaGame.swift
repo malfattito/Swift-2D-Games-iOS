@@ -224,6 +224,10 @@ final class CenaGame: SGLevel
 		renderer.drawText(String(format: "RECORDE %04d", recorde), at: SGVector2D(Double(safe.maxX) - margem, linha + corpoHud + 4),
 		                  style: hud.with(fontSize: corpoHud * 0.6, align: .right))
 
+		//A DICA DE CONTROLE NO RODAPE DA ZONA SEGURA
+		renderer.drawText(dicaDeControle("toque para atirar"), at: SGVector2D(viewport.center.x, Double(safe.maxY) - 36),
+		                  style: SGTextStyle.caption.with(color: amarelo, align: .center))
+
 		if gameOver
 		{
 			renderer.drawText("GAME OVER! - TOQUE PARA REINICIAR", at: viewport.center,
@@ -499,6 +503,9 @@ final class CenaGame: SGLevel
 	{
 		guard let engine = gameManager else { return }
 		let touch = engine.touchScreen
+
+		//DOIS DEDOS CALIBRAM A INCLINACAO (comum as quatro modalidades)
+		trataCalibracao()
 
 		//OS CONTROLES VIRTUAIS LEEM OS DEDOS E ESCREVEM NAS ACOES (vale no
 		//proximo passo, como qualquer fonte)

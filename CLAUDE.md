@@ -15,7 +15,7 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   O `.xcodeproj` é **gerado** pelo XcodeGen a partir do `project.yml` (está no
   `.gitignore`). Sempre rode `xcodegen generate` após mudar arquivos/estrutura.
 - **Código compartilhado (verificação rápida no macOS host):** `swift build` e
-  `swift test` (headless: monta as sete cenas e testa o núcleo; `SG_SMOKE_DIR=x`
+  `swift test` (headless: monta as oito cenas e testa o núcleo; `SG_SMOKE_DIR=x`
   salva um PNG por cena). O app UIKit (`Sources/AppiOS`) só existe no alvo Xcode.
 - **Antes de commitar:** `tool/check_core_imports.sh` (o core `Sources/SGames2D`
   e o jogo `Sources/Game` não podem importar UIKit/AppKit/CoreMotion/Metal nem
@@ -153,22 +153,32 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 - Comentários e nomes de jogo em português, no estilo do porte.
 - Não versione o `.xcodeproj` (gerado) nem `.claude/settings.local.json` (local).
 
-## Controles do jogo (design iOS)
-- Menu e telas auxiliares: **toque** (a mira segue o dedo; o toque seleciona/volta).
-- O botão `btn_exit` do menu chama `SGEngine.quit()`, que no iOS **volta à
-  abertura** (cena 0). Não use `exit(0)`: é motivo de rejeição na App Review e
-  não dá chance de salvar nada. No desktop `quit()` para o laço.
-- `CenaGame`: **acelerômetro** inclina para mover o avião; **tocar atira**; um
-  toque reinicia no game over. Só o **botão de encerrar**
-  (`btn_exit`, canto superior esquerdo) volta ao menu; o dedo sobre ele não atira,
-  e o HUD de vidas fica à direita dele para não sobrepor. O botão, o HUD, a
-  posição inicial do avião e o surgimento dos inimigos são todos proporcionais à
-  tela; a `sensibilidade` do acelerômetro também (7,5% da largura por quadro).
-- O mapeamento acelerômetro→movimento está em `CenaGame.trataEventos()` com uma
-  constante `sensibilidade` e os fatores `sinalX`/`sinalY`; o horizontal está
-  invertido (`sinalX = -1`) para acompanhar a inclinação. Os sinais podem precisar
-  de novo ajuste conforme LandscapeLeft/Right (só dá para calibrar num aparelho
-  real — o simulador não gera dados de acelerômetro).
+## A amostra (menu + quatro modalidades)
+- Espelha o `example/` do motor Dart: `CenaMenu` (itens de texto `ItemDeMenu`
+  com `SGFocusGroup`), `CenaGame` (shooter vertical), `CenaGato` (plataforma
+  horizontal: `GatoAtores.swift`, mapa `Images/horizontal/lay_level.bmp`,
+  `SGPlatformerBody`), `CenaIso` (cidade de cubos gerada com semente fixa,
+  `SGGridPathfinder`, gato e marcador como atores da camada) e `CenaTopDown`
+  (cidade "Junior" de `CidadeTiles`, carro com aceleração/freio/direção,
+  `isBlockedAt` + água bloqueiam).
+- Controles de todas as modalidades: **inclinar** (`SGTilt` → eixos `tiltX/Y`
+  → `actions.horizontal/vertical`) e **tocar** (`touchScreen.tapped()` para
+  toques; `input.pointer.justPressed/justReleased` para pressionar/soltar, como
+  o pulo do gato e o acelerador do carro). **Dois dedos** chamam
+  `trataCalibracao()` (extensão de `SGLevel` em `Cenas.swift`), que calibra o
+  `SGTilt` registrado em `inputSources`. As dicas de HUD vêm de
+  `dicaDeControle(_:)`.
+- `Resources.image(nome, ext, folder:)` procura em `Images/<folder>`; as pastas
+  são copiadas inteiras (`.copy` no SwiftPM, folder reference no Xcode), então
+  as subpastas `horizontal/`, `isometric/` e `topdown/` chegam ao bundle.
+- "Sair" chama `SGEngine.quit()`, que no iOS **volta à abertura** (cena 0).
+  Não use `exit(0)`: é motivo de rejeição na App Review.
+- Os sinais do acelerômetro (`SGTilt.signX/signY`) só se calibram num aparelho
+  real (o simulador não gera dados de acelerômetro). As cenas novas usam
+  velocidades por segundo (`SGTimeManager.getDeltaTime()`); só o shooter e a
+  abertura ainda movem por passo.
+- `SampleTests` simula a inclinação escrevendo em `engine.accelerometer` com um
+  `SGTilt` em `inputSources`, e o toque pela `SGTouchScreen`.
 
 ## Push para o GitHub
 Requer autenticação do usuário (keychain/PAT ou SSH); o ambiente do Claude não

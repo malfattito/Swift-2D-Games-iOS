@@ -207,7 +207,8 @@ derrubar o app. Só o back buffer ainda usa `fatalError`.
 `swift test` roda headless no macOS: `SGEngine(offscreen: true)` +
 `tick(dt)` ou `stepOnce()` (um passo fixo) + `currentImage()`/`savePNG`,
 com `SGManualClock` no lugar do relógio. `Tests/SGames2DTests/SmokeTests`
-monta as sete cenas do jogo e reproduz a troca de cena por toque;
+monta as oito cenas da amostra e reproduz a troca de cena por toque;
+`SampleTests` cobre o menu e as quatro modalidades com inclinação e toque simulados;
 `CoreTests` cobre vetor, timer, animação e wrap com o relógio fixado por
 `SGTimeManager.setCurrentFrameTime`. `SG_SMOKE_DIR=<pasta> swift test` salva
 um PNG por cena.

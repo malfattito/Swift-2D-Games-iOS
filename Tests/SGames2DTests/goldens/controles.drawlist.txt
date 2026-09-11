@@ -1,5 +1,9 @@
 begin(visible=[0 0 1920 1080] clear=#FF0000FF) @identity
 pushCamera(position=(960, 540) zoom=1 rotation=0 cull=[0 0 1920 1080]) @identity
-  image(controls.png src=[0 0 1571 742] at=(960, 540) anchor=(0.5, 0.5) scale=(1.15, 1.15)) @identity
+  image(controls.png src=[0 0 1571 742] at=(960, 480) anchor=(0.5, 0.5) scale=(1.15, 1.15)) @identity
+  text("Shooter: incline para mover o aviao, toque para atirar" at=(960, 900) style(28 #FFFFFFFF center)) @identity
+  text("Gato: incline para correr, toque para pular" at=(960, 936) style(28 #FFFFFFFF center)) @identity
+  text("Isometrico: toque numa celula para ir ate ela, incline para andar" at=(960, 972) style(28 #FFFFFFFF center)) @identity
+  text("Cidade: incline para virar, segure o dedo para acelerar  -  dois dedos calibram" at=(960, 1008) style(28 #FFFFFFFF center)) @identity
 pop() @identity
 end() @identity

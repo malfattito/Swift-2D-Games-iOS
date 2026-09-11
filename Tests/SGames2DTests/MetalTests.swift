@@ -181,11 +181,12 @@ final class MetalTests: XCTestCase
 		engine.renderer = renderer
 		registerScenes(engine)
 		engine.setCurrentLevel(Cena.menu.rawValue)
+		awaitLoading(engine)   //o menu pre-carrega a mira
 		engine.stepOnce()
 
-		//Fundo verde do menu e o titulo azul no topo
+		//Fundo verde-escuro do menu (#10261D) e o titulo azul no topo
 		let c = viewport.designToScreen(SGVector2D(100, 1000))
-		assertColor(Int(c.x), Int(c.y), 0, 255, 0, "fundo do menu")
+		assertColor(Int(c.x), Int(c.y), 16, 38, 29, "fundo do menu")
 		XCTAssertGreaterThan(renderer.drawCalls, 1)
 	}
 }

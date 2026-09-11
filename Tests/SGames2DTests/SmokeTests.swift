@@ -22,7 +22,7 @@ final class SmokeTests: XCTestCase
 		let engine = makeEngine()
 		let saveDir = ProcessInfo.processInfo.environment["SG_SMOKE_DIR"]
 
-		for cena in [Cena.abertura, .menu, .game, .creditos, .controles, .iso, .topdown]
+		for cena in Cena.allCases
 		{
 			engine.setCurrentLevel(cena.rawValue)
 			awaitLoading(engine)   //a cena do jogo pre-carrega as imagens
@@ -55,15 +55,13 @@ final class SmokeTests: XCTestCase
 		engine.setCurrentLevel(Cena.menu.rawValue)
 		engine.stepOnce()
 
-		//Um toque no botao "jogar" do menu no proximo quadro (o sprite 0 e o
-		//titulo; os botoes vem em seguida, na ordem de names)
-		guard let menu = engine.currentLevel as? CenaMenu, menu.vetSprites.count > 1 else
+		//Um toque no primeiro item do menu ("Shooter Vertical") no proximo quadro
+		guard let menu = engine.currentLevel as? CenaMenu, let item = menu.itens.first else
 		{
-			return XCTFail("menu sem botoes")
+			return XCTFail("menu sem itens")
 		}
-		let botao = menu.vetSprites[1]
 
-		engine.touchScreen.onTap(botao.position.x, botao.position.y)
+		engine.touchScreen.onTap(item.position.x, item.position.y + 20)
 		engine.stepOnce()   //execute() do menu pede CenaGame; o menu termina o quadro
 		XCTAssertTrue(engine.currentLevel is CenaMenu)
 		XCTAssertTrue(engine.scenes.hasPending)

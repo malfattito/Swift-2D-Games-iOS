@@ -3,6 +3,30 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 2.1.0 — Amostra: menu e quatro modalidades (acelerômetro + toque)
+
+- O app vira a amostra do `example/` do motor Dart: menu de texto
+  (`ItemDeMenu` focável, mira que segue o dedo) e quatro jogos, todos
+  controlados por **inclinar** o aparelho e **tocar** a tela; **dois dedos**
+  calibram a inclinação (`trataCalibracao()`).
+- **Plataforma do Gato** (`CenaGato`, `GatoAtores`): nível do
+  `horizontal/lay_level.bmp` auto-tilado, céu em parallax, cachorros em
+  patrulha, hidrantes que esguicham, peixes, água que mata, checkpoints,
+  vidas, pontos e faixas de fim de jogo; `SGPlatformerBody` com pulo curto ao
+  soltar.
+- **Mundo Isométrico** (`CenaIso`): cidade de cubos CC0 gerada com semente
+  fixa (`GeradorDeterministico`), gato e marcador de alvo como atores da
+  camada, rota por `SGGridPathfinder` ao tocar numa célula, andar direto pela
+  inclinação.
+- **Cidade Top-Down** (`CenaTopDown`, `CidadeTiles`): a cidade "Junior" da
+  MakeMeDev de um mapa de chão e um de alturas (96 px, parede por telhado,
+  mar infinito por wrap), carro com aceleração, freio, ré, direção
+  proporcional à velocidade e deslize nos obstáculos; segurar o dedo acelera.
+- `CenaGame` e `CenaControles` ganham a calibração e as dicas de controle.
+- `Resources.image(_:_:folder:)` para subpastas de imagens.
+- `SampleTests` (8 testes com acelerômetro e toque simulados); goldens do
+  menu e dos controles regenerados. 132 testes.
+
 ## 2.0.0 — Fase 9: Apple TV, Mac, SwiftUI e transições
 
 - `SGSceneTransition.fade(duration:color:)` em `switchTo`/`push`: escurece na

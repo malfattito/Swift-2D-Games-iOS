@@ -219,9 +219,10 @@ final class RenderTests: XCTestCase
 	func testGoldenTopDownDesenhaChaoPredioseCarro()
 	{
 		let r = recordScene(.topdown)
-		XCTAssertGreaterThan(r.ofKind(.imageRect).count, 25 * 19, "chao inteiro mais telhados")
+		//A camera enquadra 12 linhas de 96 px: uns 21x12 tiles de chao, mais os telhados
+		XCTAssertGreaterThan(r.ofKind(.imageRect).count, 21 * 12, "chao visivel mais telhados")
 		XCTAssertGreaterThan(r.ofKind(.parallelogram).count, 0, "paredes")
-		XCTAssertEqual(r.ofKind(.image).filter { $0.textureId == "car.png" }.count, 1)
+		XCTAssertEqual(r.ofKind(.image).filter { $0.textureId == "spr_game_car_00.png" }.count, 1)
 		XCTAssertEqual(r.depth, 0)
 	}
 
@@ -231,8 +232,8 @@ final class RenderTests: XCTestCase
 		//Vidas e pontos ficam em design puro; o rotulo do botao virtual de tiro
 		//fica dentro da transformacao do proprio botao
 		let texts = r.ofKind(.text)
-		XCTAssertEqual(texts.filter { $0.transform.isIdentity }.count, 3, "vidas, pontos e recorde")
-		XCTAssertEqual(texts.count, 4, "mais o rotulo FOGO")
+		XCTAssertEqual(texts.filter { $0.transform.isIdentity }.count, 4, "vidas, pontos, recorde e a dica")
+		XCTAssertEqual(texts.count, 5, "mais o rotulo FOGO")
 		XCTAssertGreaterThanOrEqual(r.ofKind(.circle).count, 4, "stick e botao virtuais no HUD")
 		XCTAssertEqual(r.ofKind(.pushCamera).count, 1)
 		XCTAssertTrue(r.ofKind(.image).contains { $0.textureId == "spr_airplane.png" })

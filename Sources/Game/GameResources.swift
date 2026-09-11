@@ -1,7 +1,9 @@
 //Helper de recursos: substitui o getClass().getResource(...) do Java. O bundle
 //muda conforme quem compila: no SwiftPM (swift build) e o Bundle.module gerado;
 //no app iOS (Xcode) e o Bundle.main, com os recursos copiados para dentro do
-//app. O SWIFT_PACKAGE e definido so pelo SwiftPM.
+//app. O SWIFT_PACKAGE e definido so pelo SwiftPM. As pastas Images e Sounds sao
+//copiadas inteiras (folder reference / .copy), entao as subpastas por jogo
+//(horizontal, isometric, topdown) chegam intactas ao bundle.
 
 import Foundation
 import SGames2D
@@ -17,13 +19,15 @@ enum Resources
 		#endif
 	}
 
-	static func image(_ name: String, _ ext: String = "png") -> URL
+	//Uma imagem de Images/ ou de uma subpasta (folder: "horizontal")
+	static func image(_ name: String, _ ext: String = "png", folder: String? = nil) -> URL
 	{
-		guard let url = bundle.url(forResource: name, withExtension: ext, subdirectory: "Images") else
+		let subdirectory = folder.map { "Images/\($0)" } ?? "Images"
+		guard let url = bundle.url(forResource: name, withExtension: ext, subdirectory: subdirectory) else
 		{
 			//Devolve um caminho inexistente: o carregador loga e usa o placeholder
-			SGLog.error("Resources: imagem \(name).\(ext) nao encontrada no bundle")
-			return missing("Images", name, ext)
+			SGLog.error("Resources: imagem \(subdirectory)/\(name).\(ext) nao encontrada no bundle")
+			return missing(subdirectory, name, ext)
 		}
 		return url
 	}

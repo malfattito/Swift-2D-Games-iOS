@@ -76,17 +76,32 @@ swiftlint lint --strict         # estilo (config em .swiftlint.yml)
 ```
 O CI (`.github/workflows/ci.yml`) roda tudo isso e o build do app no simulador.
 
-## Controles (iOS)
+## A amostra: menu e quatro modalidades
 
-As cenas são escritas em unidades de design (1920x1080) e o viewport as leva a
-qualquer tela com letterbox (`fit`); o HUD fica dentro da zona segura.
+Como o `example/` do motor Dart, o app é um menu com quatro jogos, todos
+controlados pelo **acelerômetro** (inclinar o aparelho) e pelo **toque na
+tela**. Um toque com **dois dedos** calibra a inclinação (a posição atual do
+aparelho vira o "parado"). Controle físico e teclado (Mac) continuam valendo
+pelo mesmo `SGInputMap`.
 
-- **Menu / seleção:** toque na tela (a mira segue o dedo, o toque seleciona).
-  O botão de sair volta à tela de abertura (um app iOS não se encerra sozinho).
-- **Jogo:** incline o aparelho para mover o avião; **toque na tela para atirar**.
-  **Dois dedos** voltam ao menu; no game over, **um toque** reinicia.
-- **Demais telas (créditos, controles, iso, top-down):** um toque volta ao menu.
+| Modalidade | Cena | Inclinar | Tocar |
+|---|---|---|---|
+| Shooter Vertical | `CenaGame` | move o avião | atira (segurar mantém o fogo) |
+| Plataforma do Gato | `CenaGato` | corre | pula; soltar cedo encurta o pulo |
+| Mundo Isométrico | `CenaIso` | anda célula a célula na direção inclinada | numa célula: o gato vai até ela por A* |
+| Cidade Top-Down | `CenaTopDown` | vira o carro (para a frente acelera, para trás freia e dá ré) | segurar o dedo acelera |
 
-> Nota: em `CenaGame` os sinais do acelerômetro (`sensibilidade`/eixos) podem
-> precisar de ajuste conforme a orientação real do aparelho (LandscapeLeft/Right);
-> o mapeamento está isolado em `trataEventos()` com uma constante de sensibilidade.
+- **Menu:** toque num item (o dedo sobre um item o foca; a mira segue o dedo).
+  "Sair" volta à tela de abertura (um app iOS não se encerra sozinho).
+- **Créditos e Controles:** um toque volta ao menu; a ação "voltar" (botão B,
+  ESC) também.
+- As cenas são escritas em unidades de design (1920x1080) e o viewport as leva
+  a qualquer tela com letterbox (`fit`); o HUD fica dentro da zona segura.
+
+Arte: shooter, gato (UnderCat) e sons do autor; cidade top-down "Junior" da
+MakeMeDev; cubos isométricos `cubes_basic.png` CC0 de Screaming Brain Studios
+(`Sources/Game/Resources/Images/isometric/LICENSE.txt`).
+
+> Nota: os sinais do acelerômetro estão em `SGTilt` (`signX`/`signY`) e podem
+> precisar de ajuste conforme a orientação real (LandscapeLeft/Right); o
+> simulador não gera dados de acelerômetro.
