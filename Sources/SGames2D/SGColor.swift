@@ -50,9 +50,13 @@ public struct SGColor: Equatable
 		return (byte(alpha) << 24) | (byte(red) << 16) | (byte(green) << 8) | byte(blue)
 	}
 
+	//No espaco DeviceRGB: o init(red:green:blue:alpha:) cria em GenericRGB e
+	//a conversao ao desenhar muda os componentes (magenta vira 255,64,255)
 	public var cgColor: CGColor
 	{
-		return CGColor(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
+		let components: [CGFloat] = [CGFloat(red), CGFloat(green), CGFloat(blue), CGFloat(alpha)]
+		return CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: components)
+			?? CGColor(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
 	}
 
 	public func withAlpha(_ alpha: Double) -> SGColor

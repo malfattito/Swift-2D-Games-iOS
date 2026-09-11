@@ -15,6 +15,7 @@
 ************************************************************************/
 
 #if os(iOS)
+import Metal
 import QuartzCore
 import SGames2D
 import UIKit
@@ -37,6 +38,10 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 
 	private let displayLayer = CALayer()
 	private var lastReportedSize = CGSize.zero
+
+	//Com o backend Metal, o quadro vai direto para esta camada (a CALayer do
+	//back buffer da CPU fica escondida)
+	public private(set) var metalLayer: CAMetalLayer?
 
 	//Ids estaveis por UITouch, para o multitoque da SGTouchScreen
 	private var touchIds: [ObjectIdentifier: Int] = [:]
@@ -73,6 +78,31 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		return (max(1, Int(bounds.width.rounded())), max(1, Int(bounds.height.rounded())))
 	}
 
+	/***********************************************************
+	*Name: enableMetal
+	*Description: adds a CAMetalLayer over the whole view for the GPU
+	*             renderer; the drawable follows the view size in device
+	*             pixels. Returns nil when Metal is not available.
+	*Parameters: MTLDevice
+	*Return: CAMetalLayer?
+	************************************************************/
+	@discardableResult
+	public func enableMetal(device: MTLDevice) -> CAMetalLayer?
+	{
+		if let existing = metalLayer { return existing }
+		let metal = CAMetalLayer()
+		metal.device = device
+		metal.pixelFormat = .bgra8Unorm
+		metal.framebufferOnly = true
+		metal.contentsScale = window?.screen.scale ?? UIScreen.main.scale
+		metal.frame = bounds
+		metal.drawableSize = CGSize(width: bounds.width * metal.contentsScale, height: bounds.height * metal.contentsScale)
+		layer.addSublayer(metal)
+		displayLayer.isHidden = true
+		metalLayer = metal
+		return metal
+	}
+
 	public override func layoutSubviews()
 	{
 		super.layoutSubviews()
@@ -80,6 +110,11 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		CATransaction.begin()
 		CATransaction.setDisableActions(true)
 		displayLayer.frame = bounds   //o quadro ocupa a tela inteira
+		if let metal = metalLayer
+		{
+			metal.frame = bounds
+			metal.drawableSize = CGSize(width: bounds.width * metal.contentsScale, height: bounds.height * metal.contentsScale)
+		}
 		CATransaction.commit()
 
 		//So avisa quando o tamanho muda de fato (layout roda varias vezes)

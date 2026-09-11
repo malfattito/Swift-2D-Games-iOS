@@ -69,6 +69,23 @@ empilha a transformação interpolada por `renderer.interpolation`
 `SGAnimationController`. Com interpolação, o motor desenha a cada quadro da
 tela: lógica a 30 Hz, movimento a 60 ou 120 fps.
 
+## Metal (Fase 8)
+
+```
+SGMetalRenderer.begin        reset da SGRenderStack; scissor = área do design; quad de limpeza
+drawX                        vértices em DESIGN (transformados na CPU) → batches por
+                             (textura, scissor, profundidade de stencil)
+pushClipRect alinhado        scissor (interseção); girado ou pushClipPolygon → stencil
+                             (incrementa ao entrar, decrementa ao sair; teste "igual à profundidade")
+end                          um passe: clear = tarjas, uniform design→NDC, um draw por batch,
+                             present do drawable (ou espera, no alvo offscreen dos testes)
+```
+
+A rasterização na CPU do CoreGraphics escala com a área da tela; o Metal
+escala com o número de vértices. O contrato é o mesmo, por isso os goldens
+(gravador) valem para os dois backends, e `MetalTests` confere pixels num
+alvo offscreen.
+
 ## Serviços (Fase 7)
 
 ```

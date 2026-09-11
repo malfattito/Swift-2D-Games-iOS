@@ -96,6 +96,13 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 - Colisão e física: `SGAabb`, `SGCircle`, `SGUniformGrid`, `SGRigidBody`,
   `SGPlatformerBody`; IA: `SGGridPathfinder`; `SGParticleEmitter`,
   `SGObjectPool`, `SGEventBus`, `SGTiledMapLoader`.
+- **Metal (Fase 8):** `SGMetalRenderer` (host) é o renderer padrão no app
+  quando há GPU; `SG_RENDERER=cg` no ambiente força o CoreGraphics. Os dois
+  implementam `SGRenderer` com a mesma `SGRenderStack`, então cull, goldens e
+  listas de desenho são idênticos. Clips: scissor para retângulo alinhado,
+  stencil para o resto. Texto vira textura na escala do dispositivo. Testes
+  em `MetalTests` renderizam offscreen e leem pixels (pulam sem GPU). O
+  `swift test` headless continua no CoreGraphics.
 - **Serviços (Fase 7):** `engine.services` (`SGEngineServices`: `assets`,
   `audio`, `storage`, `haptics`, `clock`) é injetado em `SGEngine(services:)`.
   Nas cenas use `loadSound`/`loadMusic` (referência solta em `free()`),

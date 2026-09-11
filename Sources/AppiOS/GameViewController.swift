@@ -8,6 +8,7 @@
 //orientacao e travada em paisagem. Nao ha controles na tela: o menu e por toque
 //e o jogo por inclinacao.
 
+import Metal
 import SGames2D
 import SGames2DHost
 import UIKit
@@ -83,6 +84,21 @@ final class GameViewController: UIViewController
 			engine?.viewport.safeInsets = insets
 		}
 		engine.windowManager?.surface = surface
+
+		//BACKEND DE RENDER: METAL QUANDO HA GPU (SG_RENDERER=cg forca o back
+		//buffer CoreGraphics). O contrato e o mesmo; os goldens tambem.
+		let forceCoreGraphics = ProcessInfo.processInfo.environment["SG_RENDERER"] == "cg"
+		if !forceCoreGraphics, let device = MTLCreateSystemDefaultDevice(),
+		   let metal = SGMetalRenderer(device: device), let layer = surface.enableMetal(device: device)
+		{
+			metal.layer = layer
+			engine.renderer = metal
+			SGLog.info("GameViewController: renderer Metal (\(device.name))")
+		}
+		else
+		{
+			SGLog.info("GameViewController: renderer CoreGraphics")
+		}
 
 		//SENSORES DE MOVIMENTO (o jogo usa o acelerometro para inclinar o aviao):
 		//o driver do host le o CoreMotion e escreve nos sensores do motor

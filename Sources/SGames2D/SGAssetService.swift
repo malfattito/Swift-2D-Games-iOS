@@ -159,8 +159,8 @@ public final class SGImageAssetService: SGAssetService
 		                        space: CGColorSpaceCreateDeviceRGB(),
 		                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
 		      let drawn = { () -> CGImage? in
-		      	let magenta = CGColor(red: 1, green: 0, blue: 1, alpha: 1)
-		      	let black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+		      	let magenta = SGColor.magenta.cgColor
+		      	let black = SGColor.black.cgColor
 		      	var y = 0
 		      	while y < h
 		      	{

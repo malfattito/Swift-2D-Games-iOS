@@ -3,6 +3,26 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.9.0 — Fase 8: backend Metal
+
+- `SGMetalRenderer` (módulo host) implementa `SGRenderer` na GPU: vértices em
+  espaço de design transformados na CPU pela mesma `SGRenderStack`, batching
+  de desenhos consecutivos com a mesma textura, scissor e profundidade de
+  clip, um passe de render por quadro com apresentação do drawable da
+  `CAMetalLayer`. Clip retangular alinhado vira scissor; polígono e
+  retângulo girado vão pelo stencil (aninhados por profundidade). Texto
+  rasterizado pelo CoreText em textura na escala do dispositivo (cache LRU).
+  Formas com textura branca 1x1; círculos e traços triangulados. Filtro
+  nearest para pixel art. Shaders compilados em tempo de execução.
+- Modo offscreen (`useOffscreenTarget`, `readOffscreenPixels`) para os testes
+  conferirem pixels sem tela.
+- `SGSurfaceView.enableMetal(device:)` acrescenta a `CAMetalLayer`;
+  `GameViewController` escolhe Metal quando há GPU (`SG_RENDERER=cg` força o
+  CoreGraphics). O renderer CoreGraphics continua para headless e fallback.
+- `MetalTests` (limpeza e tarjas, retângulo, imagem nearest e cull, scissor e
+  stencil, câmera, texto, batching, o motor inteiro); pulam sem GPU. 119
+  testes no total.
+
 ## 1.8.0 — Fase 7: serviços injetados, persistência e governador de qualidade
 
 - `SGEngineServices` injetado em `SGEngine(services:)`: `assets`, `audio`,
