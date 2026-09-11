@@ -161,6 +161,10 @@ public final class SGImageAssetService: SGAssetService
 		      let drawn = { () -> CGImage? in
 		      	let magenta = SGColor.magenta.cgColor
 		      	let black = SGColor.black.cgColor
+		      	//Coordenadas de IMAGEM (y para baixo): o quadrado magenta fica no
+		      	//canto superior esquerdo de verdade
+		      	g.translateBy(x: 0, y: CGFloat(h))
+		      	g.scaleBy(x: 1, y: -1)
 		      	var y = 0
 		      	while y < h
 		      	{

@@ -649,10 +649,8 @@ public final class SGMetalRenderer: SGRenderer
 			{
 				return false
 			}
-			//O bitmap do CoreGraphics tem a linha 0 na BASE; a textura le a linha
-			//0 como TOPO: inverte o contexto para a memoria sair de cima para baixo
-			ctx.translateBy(x: 0, y: CGFloat(h))
-			ctx.scaleBy(x: 1, y: -1)
+			//A memoria de um CGBitmapContext comeca pelo TOPO da imagem, como a
+			//textura: desenhar a imagem inteira ja deixa a linha 0 no lugar
 			ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
 			return true
 		}
@@ -840,13 +838,11 @@ public final class SGMetalRenderer: SGRenderer
 			{
 				return false
 			}
-			//Memoria de cima para baixo (como a textura): inverte o contexto e
-			//desinverte os glifos pela matriz de texto; a linha de base fica a
-			//"ascent" do topo
-			ctx.translateBy(x: 0, y: CGFloat(h))
-			ctx.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
-			ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-			ctx.textPosition = CGPoint(x: 0, y: metrics.ascent)
+			//Contexto y-para-cima (memoria pelo topo): a linha de base fica a
+			//"descent" do fundo, e os glifos saem em pe
+			ctx.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+			ctx.textMatrix = .identity
+			ctx.textPosition = CGPoint(x: 0, y: metrics.descent)
 			CTLineDraw(line, ctx)
 			return true
 		}
