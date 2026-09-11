@@ -1,0 +1,31 @@
+begin(visible=[0 0 1280 720] clear=#FF101010) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[600 100 728 228]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[536 132 664 260]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[664 132 792 260]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[472 164 600 292]) @identity
+imageRect(cubes src=[512.5 256.5 639.5 383.5] dst=[600 164 728 292]) @identity
+imageRect(cubes src=[512.5 256.5 639.5 383.5] dst=[600 100 728 228]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[600 36 728 164]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[728 164 856 292]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[408 196 536 324]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[536 196 664 324]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[664 196 792 324]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[792 196 920 324]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[344 228 472 356]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[472 228 600 356]) @identity
+imageRect(cubes src=[384.5 0.5 511.5 127.5] dst=[600 228 728 356]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[728 228 856 356]) @identity
+imageRect(cubes src=[256.5 128.5 383.5 255.5] dst=[856 228 984 356]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[408 260 536 388]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[536 260 664 388]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[664 260 792 388]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[792 260 920 388]) @identity
+image(actor src=[32 0 64 64] at=(600, 292) anchor=(0.5, 1)) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[472 292 600 420]) @identity
+imageRect(cubes src=[512.5 256.5 639.5 383.5] dst=[600 292 728 420]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[600 228 728 356]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[728 292 856 420]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[536 324 664 452]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[664 324 792 452]) @identity
+imageRect(cubes src=[0.5 0.5 127.5 127.5] dst=[600 356 728 484]) @identity
+end() @identity

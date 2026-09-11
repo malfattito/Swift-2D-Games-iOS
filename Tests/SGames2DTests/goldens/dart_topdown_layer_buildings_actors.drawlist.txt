@@ -1,0 +1,95 @@
+begin(visible=[0 0 320 240] clear=#FF101010) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 0 32 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[32 0 64 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[64 0 96 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 0 128 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 0 160 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[160 0 192 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 0 224 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 0 256 32]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 32 32 64]) @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[32 32 64 64]) @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[64 32 96 64]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 32 128 64]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 32 160 64]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[160 32 192 64]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 32 224 64]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 32 256 64]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 64 32 96]) @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[32 64 64 96]) @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[64 64 96 96]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 64 128 96]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 64 160 96]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[160 64 192 96]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 64 224 96]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 64 256 96]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 96 32 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[32 96 64 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[64 96 96 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 96 128 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 96 160 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[160 96 192 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 96 224 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 96 256 128]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 128 32 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[32 128 64 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[64 128 96 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 128 128 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 128 160 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[160 128 192 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 128 224 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 128 256 160]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 160 32 192]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[32 160 64 192]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[64 160 96 192]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 160 128 192]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 160 160 192]) @identity
+imageRect(city src=[32.5 64.5 63.5 95.5] dst=[160 160 192 192]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 160 224 192]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 160 256 192]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 192 32 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[32 192 64 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[64 192 96 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 192 128 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 192 160 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[160 192 192 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 192 224 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 192 256 224]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[0 224 32 256]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[32 224 64 256]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[64 224 96 256]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[96 224 128 256]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[128 224 160 256]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[160 224 192 256]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[192 224 224 256]) @identity
+imageRect(city src=[32.5 0.5 63.5 31.5] dst=[224 224 256 256]) @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[-16.6 -7.6 29.8 38.8]) @identity
+pushClipPolygon(points=(64, 96) (32, 96) (-16.6, 85.2) (29.8, 85.2) cull=[0 85.2 64 96]) @identity
+  parallelogram(city src=[64 0 96 32] origin=(27.2, 96) edge=(36.8, 0) rise=(-11.4, -3.6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(11, 92.4) edge=(41.6, 0) rise=(-11.4, -3.6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(-5.2, 88.8) edge=(46.4, 0) rise=(-11.4, -3.6)) @identity
+pop() @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[-16.6 38.8 29.8 85.2]) @identity
+image(walker src=[0 0 8 8] at=(60, 60) anchor=(0.5, 0.5) flipX) @identity
+pushClipPolygon(points=(96, 64) (96, 32) (76.2, -7.6) (76.2, 38.8) cull=[76.2 0 96 64]) @identity
+  parallelogram(city src=[64 0 96 32] origin=(96, 27.2) edge=(0, 36.8) rise=(-6.6, -8.4)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(89.4, 14) edge=(0, 41.6) rise=(-6.6, -8.4)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(82.8, 0.8) edge=(0, 46.4) rise=(-6.6, -8.4)) @identity
+pop() @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[29.8 -7.6 76.2 38.8]) @identity
+pushClipPolygon(points=(96, 64) (96, 96) (64, 96) (29.8, 85.2) (76.2, 85.2) (76.2, 38.8) cull=[29.8 38.8 96 96]) @identity
+  parallelogram(city src=[64 0 96 32] origin=(96, 59.2) edge=(0, 36.8) rise=(-6.6, -3.6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(89.4, 50.8) edge=(0, 41.6) rise=(-6.6, -3.6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(82.8, 42.4) edge=(0, 46.4) rise=(-6.6, -3.6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(59.2, 96) edge=(36.8, 0) rise=(-6.6, -3.6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(47.8, 92.4) edge=(41.6, 0) rise=(-6.6, -3.6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(36.4, 88.8) edge=(46.4, 0) rise=(-6.6, -3.6)) @identity
+pop() @identity
+imageRect(city src=[0.5 64.5 31.5 95.5] dst=[29.8 38.8 76.2 85.2]) @identity
+pushClipPolygon(points=(160, 192) (160, 160) (192, 160) (199.8, 166) (163, 166) (163, 202.8) cull=[160 160 199.8 202.8]) @identity
+  parallelogram(city src=[64 0 96 32] origin=(160, 160) edge=(0, 36.8) rise=(3, 6)) @identity
+  parallelogram(city src=[64 0 96 32] origin=(160, 160) edge=(36.8, 0) rise=(3, 6)) @identity
+pop() @identity
+imageRect(city src=[32.5 64.5 63.5 95.5] dst=[163 166 199.8 202.8]) @identity
+image(car src=[0 0 16 24] at=(140, 120) anchor=(0.5, 0.5) rotation=0.5) @identity
+end() @identity

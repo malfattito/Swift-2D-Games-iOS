@@ -69,6 +69,19 @@ empilha a transformação interpolada por `renderer.interpolation`
 `SGAnimationController`. Com interpolação, o motor desenha a cada quadro da
 tela: lógica a 30 Hz, movimento a 60 ou 120 fps.
 
+## Tiles (Fase 6)
+
+`SGTileLayer` é um nó: `SGTileMap` (índices, wrap, `version`), `SGSpriteSheet`
+(quadros da textura), `SGTileProjection` (Strategy). A projeção é dona de
+tudo que é de célula: `cellToLocal`/`localToCell`, `pickCell` (ciente de
+elevação), `normalizeScroll`, `render` só das células no `cullRect`,
+`actorDepth`/`renderActors`. Ortho desenha cada bloco até onde o próximo
+começa; iso empilha `elevationFillFrame` por nível e intercala atores por
+faixa `coluna + linha`; top-down projeta telhados e paredes para longe do
+ponto de fuga e ordena prédios e atores do mais distante ao mais próximo.
+`sourceRect` aplica o inset de meio texel em cache. A matemática é a do
+Dart: os goldens de tiles são compartilhados.
+
 ## Entrada (Fase 5)
 
 ```

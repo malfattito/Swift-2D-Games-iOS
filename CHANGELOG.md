@@ -3,6 +3,43 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.7.0 — Fase 6: tiles unificados, colisão, física, IA, partículas, eventos
+
+- `SGTileMap` (grade com wrap, `version`, `maxValue`, `fillRect`, `transposed`),
+  `SGSpriteSheet`, `SGColorIndexedMapLoader`, `SGCell`, `SGCellOccupant`.
+- `SGTileProjection` como Strategy: `SGOrthoProjection` (culling `floor`/
+  `ceil-1`, blocos até onde o próximo começa, `normalizeScroll`),
+  `SGIsoProjection` (losango 2:1, elevação com blocos empilhados, atores por
+  faixa), `SGTopDownProjection` (perspectiva por andar, paredes como
+  paralelogramos num clip por prédio, faces internas puladas, prédios e atores
+  do mais distante ao mais próximo). Portes fiéis do Dart.
+- `SGTileLayer: SGNode` substitui `SGLayer`/`SGOrthoLayer`/`SGIsoLayer`/
+  `SGTopDownLayer` (typealiases mantidos): `scroll` com wrap por eixo, `zoom`,
+  `opacity`, `actors`, `elevation`, `seamInset` de meio texel em cache,
+  `cellsOverlapping`/`overlapsBox`/`isBlockedAt`, scroll interpolado entre
+  passos. A API herdada (`offset`, `setSpeed` por passo, `setFrameIndexByCell`,
+  `setHeightByCell`, `setWallFrameIndex`, `setActors`, `setCameraTarget`…) e as
+  fábricas `createOrthoLayer/IsoLayer/TopDownLayer` continuam.
+- **Os três goldens de tiles do repositório Dart passam byte a byte**
+  (`ortho_layer_wrapped`, `iso_layer_elevation_actor`,
+  `topdown_layer_buildings_actors`), além do `scene_camera_hud`.
+- `SGNode`: uma folha desenha sem empilhar (o sprite vira um único
+  `drawImage` com posição, escala e rotação; texto e formas só transladados
+  desenham deslocados) e um nó identidade não empilha, como no Dart.
+  `SGSprite.frame`, `init(image:)`, `setSpriteImage(_ image:)`, `bounds`.
+- `SGAabb` (com MTV), `SGCircle`, `SGUniformGrid` (`query(into:)` sem alocar).
+- `SGRigidBody` (arrasto independente da taxa, `maxSpeed`, força/impulso) e
+  `SGPlatformerBody` (gravidade, pulo, parede, varredura de células sem
+  tunelamento, `onLanded`/`onWall`).
+- `SGGridPathfinder` (A*, 4 ou 8 direções, sem cortar canto, teto de expansões,
+  arrays reaproveitados), `SGObjectPool`, `SGParticleEmitter` (estado escalar,
+  pilha de índices livres, rampa de cores, `budget`, `SGRandom` com semente),
+  `SGEventBus` tipado, `SGTiledMapLoader` (camadas de tile e de objetos, JSON).
+- Jogo: colisão tiro × inimigo por grade uniforme; faíscas de partículas na
+  explosão.
+- `TileTests` e `PhysicsTests`; goldens de menu/controles regravados (sprites
+  como chamadas únicas).
+
 ## 1.6.0 — Fase 5: entrada por ações, sensores e controles
 
 - `SGInputKey`/`SGInputAxis`, `SGInputState` (escrito pelos hosts) e

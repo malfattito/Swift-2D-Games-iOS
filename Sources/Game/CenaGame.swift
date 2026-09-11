@@ -12,7 +12,16 @@ final class CenaGame: SGLevel
 	//DECLARA OS OBJETOS VISUAIS DA CENA
 	private var aviao: SGSprite?
 	private var botaoSair: SGSprite?
-	private var layer: SGOrthoLayer?
+	private var layer: SGTileLayer?
+
+	//COLISAO TIRO x INIMIGO POR GRADE UNIFORME (broad phase) EM VEZ DE TODOS
+	//CONTRA TODOS; A GRADE E REMONTADA A CADA PASSO SEM ALOCAR
+	private let grade = SGUniformGrid<SGSprite>(cellSize: 64)
+	private var candidatos: [SGSprite] = []
+
+	//FAISCAS DA EXPLOSAO, ALEM DA ANIMACAO: UM EMISSOR NA ARVORE DA CENA
+	private let faiscas = SGParticleEmitter(maxParticles: 120, emissionRate: 0, lifeSpan: 0.5, speed: 220,
+	                                        startSize: 4, endSize: 0, emitting: false)
 	private var vetInimigos: [SGSprite] = []
 	private var vetTiros: [SGSprite] = []
 	private var vetExplosoes: [SGSprite] = []
@@ -108,6 +117,10 @@ final class CenaGame: SGLevel
 		                              coresDoMapa(), SGVector2D(32, 32), true)
 		camada.setSpeed(SGVector2D(0, 10))
 		layer = camada
+
+		//O EMISSOR DE FAISCAS VIVE NA ARVORE (desenhado sob a camera, por cima dos sprites)
+		faiscas.clear()
+		root.add(faiscas)
 
 		//BOTAO DE ENCERRAR NO CANTO SUPERIOR ESQUERDO DO HUD: DUAS ANIMACOES DE
 		//UM QUADRO (NORMAL E DESTACADO), COMO OS BOTOES DO MENU. E DESENHADO EM
@@ -244,10 +257,18 @@ final class CenaGame: SGLevel
 
 	private func testaColisaoTiros()
 	{
-		//So os visiveis entram no teste: inimigo abatido e tiro gasto ficam fora
+		//BROAD PHASE: OS INIMIGOS VISIVEIS ENTRAM NA GRADE; CADA TIRO SO TESTA OS
+		//QUE ESTAO NAS MESMAS CELULAS
+		grade.clear()
 		for inimigo in vetInimigos where inimigo.visible
 		{
-			for tiro in vetTiros where tiro.visible
+			grade.insert(inimigo, inimigo.bounds)
+		}
+
+		for tiro in vetTiros where tiro.visible
+		{
+			grade.query(tiro.bounds, into: &candidatos)
+			for inimigo in candidatos where inimigo.visible
 			{
 				if tiro.collide(inimigo)
 				{
@@ -326,6 +347,11 @@ final class CenaGame: SGLevel
 		}
 
 		referencia?.position.setXY(Double(posX), Double(posY))
+
+		//AS FAISCAS SAEM DO PONTO DA EXPLOSAO
+		faiscas.position = SGVector2D(Double(posX), Double(posY))
+		faiscas.snapTransform()
+		faiscas.burst(24)
 	}
 
 	private func criaTiro(_ posX: Int, _ posY: Int)

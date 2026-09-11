@@ -86,6 +86,16 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   suprimidas. B/ESC/back é a ação `back` global (`onBack` da cena ou `pop`).
   `engine.haptics` (host: `SGUIKitHaptics`). O jogo não lê mais o acelerômetro
   diretamente: `SGTilt` o transforma nos eixos `tiltX`/`tiltY`.
+- **Tiles (Fase 6):** uma só `SGTileLayer` (nó) com `SGTileMap` +
+  `SGSpriteSheet` + `SGTileProjection` (`SGOrthoProjection`, `SGIsoProjection`,
+  `SGTopDownProjection`). `SGLayer`/`SGOrthoLayer`/`SGIsoLayer`/`SGTopDownLayer`
+  são typealiases e a API herdada continua. Os quatro goldens do repositório
+  Dart passam byte a byte (`TileTests`, `RenderTests`); ao mexer em projeções
+  ou no `SGNode.render`, rode-os. Regra do render de nó: folha desenha sem
+  empilhar, nó identidade não empilha.
+- Colisão e física: `SGAabb`, `SGCircle`, `SGUniformGrid`, `SGRigidBody`,
+  `SGPlatformerBody`; IA: `SGGridPathfinder`; `SGParticleEmitter`,
+  `SGObjectPool`, `SGEventBus`, `SGTiledMapLoader`.
 
 ## Resolução de design 1920x1080 (Fase 3)
 - As cenas são escritas em **unidades de design**, 1920x1080 por padrão
@@ -117,9 +127,6 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 ## Convenções (herdadas do desktop)
 - O back buffer é y-down; o `SGCoreGraphicsRenderer` recorta e pré-inverte cada
   quadro uma vez (cache por textura e retângulo). Ninguém mais fatia imagens.
-- (Regra antiga) Tiles/sprites são **pré-invertidos** no fatiamento (o back buffer é y-down),
-  então o laço quente desenha com um único `g.draw`. Ao mexer em desenho de
-  tiles/sprites, mantenha essa invariante (`SGImage.flippedVertically`).
 - Comentários e nomes de jogo em português, no estilo do porte.
 - Não versione o `.xcodeproj` (gerado) nem `.claude/settings.local.json` (local).
 

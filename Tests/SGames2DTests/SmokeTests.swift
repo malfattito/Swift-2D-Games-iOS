@@ -106,28 +106,6 @@ final class SmokeTests: XCTestCase
 		XCTAssertTrue(sprite.vetAnim.isEmpty)
 	}
 
-	//O primeiro bloco visivel da camada ortogonal, para offsets dos dois sinais
-	func testPrimeiroBlocoVisivelDaCamadaOrtogonal()
-	{
-		//offset positivo: mesmo resultado da formula antiga
-		var r = SGOrthoLayer.firstVisibleBlock(100, 32, 10)
-		XCTAssertEqual(r.block, 6)
-		XCTAssertEqual(r.screen, -28, accuracy: 1e-9)
-
-		//offset negativo: comeca no bloco que toca a borda, nao em 0 fora da tela
-		r = SGOrthoLayer.firstVisibleBlock(-100, 32, 10)
-		XCTAssertEqual(r.block, 3)
-		XCTAssertEqual(r.screen, -4, accuracy: 1e-9)
-
-		//offset zero e multiplo exato do periodo
-		r = SGOrthoLayer.firstVisibleBlock(0, 32, 10)
-		XCTAssertEqual(r.block, 0)
-		XCTAssertEqual(r.screen, 0, accuracy: 1e-9)
-		r = SGOrthoLayer.firstVisibleBlock(-320, 32, 10)
-		XCTAssertEqual(r.block, 0)
-		XCTAssertEqual(r.screen, 0, accuracy: 1e-9)
-	}
-
 	//A posicao do toque so muda junto com o evento, em beginFrame
 	func testPosicaoDoToqueEDuploBufferizada()
 	{

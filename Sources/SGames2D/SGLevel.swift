@@ -145,7 +145,7 @@ open class SGLevel
 
 		for index in 0 ..< vetLayers.count
 		{
-			vetLayers[index].scrollLayer()
+			vetLayers[index].update(dt)
 		}
 
 		for index in 0 ..< vetSprites.count
@@ -157,114 +157,80 @@ open class SGLevel
 	}
 
 	/***********************************************************
-	*Name: createOrthoLayer
-	*Description: create an orthogonal tile layer from an indexed color image
-	*Parameters: URL, URL, [SGColorIndex], SGVector2D, Bool
-	*Return: SGOrthoLayer
+	*Name: createOrthoLayer / createIsoLayer / createTopDownLayer
+	*Description: the Java-era factories: a tile layer from a tileset image,
+	*             a colour-indexed map image, its palette and the block size,
+	*             registered in the level. Since Fase 6 all three build the
+	*             same SGTileLayer with a different projection.
 	************************************************************/
 	@discardableResult
 	public func createOrthoLayer(_ tileImage: URL, _ layerImage: URL, _ colors: [SGColorIndex],
-	                             _ blockSize: SGVector2D, _ autoRender: Bool) -> SGOrthoLayer
+	                             _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTileLayer
 	{
-		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
-		//desenha nada, mas a cena continua de pe. O log aponta o erro.
-		let manager = gameManager
-		if manager == nil
-		{
-			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
-		}
-
-		let layer = SGOrthoLayer(manager, blockSize)
-		return buildColorLayer(layer, tileImage, layerImage, colors, autoRender)
+		return buildColorLayer(SGOrthoProjection(), tileImage, layerImage, colors, blockSize, autoRender)
 	}
 
-	/***********************************************************
-	*Name: createIsoLayer
-	*Description: create an isometric tile layer from an indexed color image
-	*Parameters: URL, URL, [SGColorIndex], SGVector2D, Bool
-	*Return: SGIsoLayer
-	************************************************************/
 	@discardableResult
 	public func createIsoLayer(_ tileImage: URL, _ layerImage: URL, _ colors: [SGColorIndex],
-	                           _ blockSize: SGVector2D, _ autoRender: Bool) -> SGIsoLayer
+	                           _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTileLayer
 	{
-		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
-		//desenha nada, mas a cena continua de pe. O log aponta o erro.
-		let manager = gameManager
-		if manager == nil
-		{
-			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
-		}
-
-		let layer = SGIsoLayer(manager, blockSize)
-		return buildColorLayer(layer, tileImage, layerImage, colors, autoRender)
+		return buildColorLayer(SGIsoProjection(), tileImage, layerImage, colors, blockSize, autoRender)
 	}
 
-	/***********************************************************
-	*Name: createTopDownLayer
-	*Description: create a top view layer with perspective (GTA-1 style) from an
-	*             indexed color image. Fill the heights with createHeightMap or
-	*             setHeightByCell afterwards.
-	*Parameters: URL, URL, [SGColorIndex], SGVector2D, Bool
-	*Return: SGTopDownLayer
-	************************************************************/
 	@discardableResult
 	public func createTopDownLayer(_ tileImage: URL, _ layerImage: URL, _ colors: [SGColorIndex],
-	                               _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTopDownLayer
+	                               _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTileLayer
 	{
-		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
-		//desenha nada, mas a cena continua de pe. O log aponta o erro.
-		let manager = gameManager
-		if manager == nil
-		{
-			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
-		}
-
-		let layer = SGTopDownLayer(manager, blockSize)
-		return buildColorLayer(layer, tileImage, layerImage, colors, autoRender)
+		return buildColorLayer(SGTopDownProjection(), tileImage, layerImage, colors, blockSize, autoRender)
 	}
 
-	/***********************************************************
-	*Name: createTopDownLayer (empty map)
-	*Description: create a top view layer with an empty floor of a given size in
-	*             cells, to be filled by the game with setFrameIndex and the
-	*             heights with setHeightByCell
-	*Parameters: URL, SGVector2D, SGVector2D, Bool
-	*Return: SGTopDownLayer
-	************************************************************/
+	//Top-down com mapa vazio, montado pela cena com setFrameIndexByCell
 	@discardableResult
 	public func createTopDownLayer(_ tileImage: URL, _ layerSize: SGVector2D,
-	                               _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTopDownLayer
+	                               _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTileLayer
 	{
-		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
-		//desenha nada, mas a cena continua de pe. O log aponta o erro.
-		let manager = gameManager
-		if manager == nil
-		{
-			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
-		}
-
-		let layer = SGTopDownLayer(manager, blockSize)
-		layer.setTileImage(tileImage)
-		layer.createEmptyMap(layerSize)
-		layer.setAutoRender(autoRender)
-		vetLayers.append(layer)
-
+		let map = SGTileMap(columns: Int(layerSize.x), rows: Int(layerSize.y))
+		let layer = makeLayer(map, SGTopDownProjection(), tileImage, blockSize, autoRender)
 		return layer
 	}
 
-	//Finaliza uma camada construida a partir de uma imagem de cores, seja qual
-	//for a projecao, e a registra no nivel
-	@discardableResult
-	private func buildColorLayer<T: SGLayer>(_ layer: T, _ tileImage: URL, _ layerImage: URL,
-	                                         _ colors: [SGColorIndex], _ autoRender: Bool) -> T
+	private func buildColorLayer(_ projection: SGTileProjection, _ tileImage: URL, _ layerImage: URL,
+	                             _ colors: [SGColorIndex], _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTileLayer
 	{
-		layer.setTileImage(tileImage)
-		layer.setColorIndex(colors)
-		layer.createLayer(layerImage)
-		layer.setAutoRender(autoRender)
-		vetLayers.append(layer)
+		let map: SGTileMap
+		if let image = SGImageManager.loadImage(layerImage), let loaded = SGColorIndexedMapLoader(colors).load(image)
+		{
+			map = loaded
+		}
+		else
+		{
+			//Mapa ausente: uma grade 8x8 do quadro 0, para o problema ficar visivel
+			SGLog.error("SGLevel: nao foi possivel carregar o mapa de cores \(layerImage.path); usando mapa 8x8 do quadro 0")
+			map = SGTileMap(columns: 8, rows: 8, fill: 0)
+		}
+		return makeLayer(map, projection, tileImage, blockSize, autoRender)
+	}
 
+	private func makeLayer(_ map: SGTileMap, _ projection: SGTileProjection, _ tileImage: URL,
+	                       _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTileLayer
+	{
+		if gameManager == nil
+		{
+			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena antes de initScene")
+		}
+
+		let bw = max(1, blockSize.x)
+		let bh = max(1, blockSize.y)
+		//Tileset ausente vira um xadrez magenta de 4x4 blocos
+		let image = SGImageManager.loadImageOrPlaceholder(tileImage, width: 4 * Int(bw), height: 4 * Int(bh))
+		let sheet = SGSpriteSheet(image, blockWidth: bw, blockHeight: bh)
+		//As camadas do Java nao davam a volta no mapa (so o ortho rolava
+		//infinito); as cenas atuais dependem disso no jogo do aviao
+		let layer = SGTileLayer(map: map, tileset: sheet, projection: projection, wrap: projection is SGOrthoProjection)
+		layer.gameManager = gameManager
+		layer.autoRender = autoRender
+		layer.snapScroll()
+		vetLayers.append(layer)
 		return layer
 	}
 

@@ -30,6 +30,9 @@ public final class SGSprite: SGNode, SGFocusable
 	public var anchor = SGVector2D.half
 	public var opacity = 1.0
 
+	//Quadro fixo, usado quando o sprite nao tem animacoes
+	public var frame = 0
+
 	//API herdada: zoom e a escala do no, angle a rotacao
 	public var zoom: SGVector2D
 	{
@@ -69,6 +72,13 @@ public final class SGSprite: SGNode, SGFocusable
 		super.init()
 	}
 
+	//Um sprite a partir de uma folha ja carregada (testes, atlas)
+	public convenience init(image: SGImage, lines: Int = 1, columns: Int = 1)
+	{
+		self.init(nil, lines, columns)
+		setSpriteImage(image)
+	}
+
 	/***********************************************************
 	*Name: setSpriteImage
 	*Description: set the sprite reference image and slice it into a
@@ -86,8 +96,12 @@ public final class SGSprite: SGNode, SGFocusable
 
 		//Imagem ausente vira um xadrez magenta do tamanho de uma grade de
 		//quadros de 32 px: o erro aparece na tela e no log, e o jogo segue
-		let image = SGImageManager.loadImageOrPlaceholder(url, width: 32 * countColumns, height: 32 * countLines)
+		setSpriteImage(SGImageManager.loadImageOrPlaceholder(url, width: 32 * countColumns, height: 32 * countLines))
+	}
 
+	public func setSpriteImage(_ image: SGImage)
+	{
+		guard countLines > 0, countColumns > 0 else { return }
 		spriteImage = image
 		imageWidth = image.imageWidth
 		imageHeight = image.imageHeight
@@ -273,9 +287,21 @@ public final class SGSprite: SGNode, SGFocusable
 		                   flipX: mirror, flipY: false, opacity: opacity)
 	}
 
+	//Sem filhos, o sprite e uma unica chamada de desenho com a sua
+	//transformacao (posicao, escala e rotacao vao na propria chamada)
+	public override func onRenderLeaf(_ renderer: SGRenderer, _ transform: SGTransform2D) -> Bool
+	{
+		guard let image = spriteImage, frameCount > 0 else { return true }
+
+		renderer.drawImage(image, source: frameRect(getRenderFrameIndex()), position: transform.position,
+		                   anchor: anchor, scale: transform.scale, rotation: transform.rotation,
+		                   flipX: mirror, flipY: false, opacity: opacity)
+		return true
+	}
+
 	private func getRenderFrameIndex() -> Int
 	{
-		let frameIndex = animation.frame
+		let frameIndex = animation.count > 0 ? animation.frame : frame
 		return (frameIndex >= 0 && frameIndex < frameCount) ? frameIndex : 0
 	}
 
@@ -287,6 +313,13 @@ public final class SGSprite: SGNode, SGFocusable
 	*Parameters: SGVector2D
 	*Return: Bool
 	************************************************************/
+	//A caixa do sprite no espaco do pai (centro em position, meia-extensao
+	//pelo quadro vezes a escala)
+	public var bounds: SGAabb
+	{
+		return SGAabb(center: position, width: abs(Double(frameWidth) * zoom.x), height: abs(Double(frameHeight) * zoom.y))
+	}
+
 	public func contains(_ point: SGVector2D) -> Bool
 	{
 		let halfWidth = abs(Double(frameWidth) * zoom.x) / 2.0

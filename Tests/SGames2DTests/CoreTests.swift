@@ -108,16 +108,16 @@ final class CoreTests: XCTestCase
 		XCTAssertEqual(animation.getCurrentFrameIndex(), 7)
 	}
 
-	// ---- SGLayer.wrap --------------------------------------------------------
+	// ---- SGTileMap.wrapIndex ---------------------------------------------------
 
 	func testWrapRepeteOMapaNosDoisSentidos()
 	{
-		XCTAssertEqual(SGLayer.wrap(0, 10), 0)
-		XCTAssertEqual(SGLayer.wrap(10, 10), 0)
-		XCTAssertEqual(SGLayer.wrap(13, 10), 3)
-		XCTAssertEqual(SGLayer.wrap(-1, 10), 9)
-		XCTAssertEqual(SGLayer.wrap(-10, 10), 0)
-		XCTAssertEqual(SGLayer.wrap(-13, 10), 7)
+		XCTAssertEqual(SGTileMap.wrapIndex(0, 10), 0)
+		XCTAssertEqual(SGTileMap.wrapIndex(10, 10), 0)
+		XCTAssertEqual(SGTileMap.wrapIndex(13, 10), 3)
+		XCTAssertEqual(SGTileMap.wrapIndex(-1, 10), 9)
+		XCTAssertEqual(SGTileMap.wrapIndex(-10, 10), 0)
+		XCTAssertEqual(SGTileMap.wrapIndex(-13, 10), 7)
 	}
 
 	// ---- sensores como portadores de valor -----------------------------------

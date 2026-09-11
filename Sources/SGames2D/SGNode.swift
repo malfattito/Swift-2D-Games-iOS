@@ -251,7 +251,20 @@ open class SGNode
 		guard visible else { return }
 
 		let t = interpolatedTransform(renderer.interpolation)
-		renderer.pushTransform(translation: t.position, rotation: t.rotation, scale: t.scale)
+
+		//Uma folha entrega a transformacao direto a chamada de desenho (um
+		//sprite vira um unico drawImage); um no identidade nao empilha nada.
+		//E o que o motor Dart faz, e o que os goldens compartilhados mostram.
+		if children.isEmpty && onRenderLeaf(renderer, t)
+		{
+			return
+		}
+
+		let identity = t == .identity
+		if !identity
+		{
+			renderer.pushTransform(translation: t.position, rotation: t.rotation, scale: t.scale)
+		}
 		onRender(renderer)
 
 		if needsSort
@@ -269,10 +282,26 @@ open class SGNode
 			sortedChildren[index].render(renderer)
 		}
 
-		renderer.pop()
+		if !identity
+		{
+			renderer.pop()
+		}
 	}
 
 	open func onRender(_ renderer: SGRenderer) {}
+
+	//Desenha sem empilhar, com a transformacao em maos; devolve false para
+	//cair no caminho normal (push + onRender + pop)
+	open func onRenderLeaf(_ renderer: SGRenderer, _ transform: SGTransform2D) -> Bool
+	{
+		return false
+	}
+
+	//Folhas so transladadas desenham deslocadas, sem push
+	func translationOnly(_ t: SGTransform2D) -> SGVector2D?
+	{
+		return t.rotation == 0 && t.scale == .one ? t.position : nil
+	}
 }
 
 // ---- nos prontos --------------------------------------------------------------
@@ -294,6 +323,13 @@ public final class SGRectangleNode: SGNode
 	{
 		renderer.drawRect(CGRect(x: -anchor.x * size.x, y: -anchor.y * size.y, width: size.x, height: size.y), paint)
 	}
+
+	public override func onRenderLeaf(_ renderer: SGRenderer, _ transform: SGTransform2D) -> Bool
+	{
+		guard let p = translationOnly(transform) else { return false }
+		renderer.drawRect(CGRect(x: p.x - anchor.x * size.x, y: p.y - anchor.y * size.y, width: size.x, height: size.y), paint)
+		return true
+	}
 }
 
 public final class SGCircleNode: SGNode
@@ -312,6 +348,13 @@ public final class SGCircleNode: SGNode
 	{
 		renderer.drawCircle(center: .zero, radius: radius, paint)
 	}
+
+	public override func onRenderLeaf(_ renderer: SGRenderer, _ transform: SGTransform2D) -> Bool
+	{
+		guard let p = translationOnly(transform) else { return false }
+		renderer.drawCircle(center: p, radius: radius, paint)
+		return true
+	}
 }
 
 public final class SGTextNode: SGNode
@@ -329,6 +372,13 @@ public final class SGTextNode: SGNode
 	public override func onRender(_ renderer: SGRenderer)
 	{
 		renderer.drawText(text, at: .zero, style: style)
+	}
+
+	public override func onRenderLeaf(_ renderer: SGRenderer, _ transform: SGTransform2D) -> Bool
+	{
+		guard let p = translationOnly(transform) else { return false }
+		renderer.drawText(text, at: p, style: style)
+		return true
 	}
 
 	public func measure(_ renderer: SGRenderer) -> SGVector2D
