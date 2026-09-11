@@ -93,6 +93,7 @@ final class LoopTests: XCTestCase
 		let engine = SGEngine(width: 320, height: 240, offscreen: true)
 		engine.clock = SGManualClock()
 		engine.fixedDeltaTime = 1.0 / 60.0
+		engine.interpolatesFrames = false   //desenha so quando a logica anda
 		let cenaA = CenaContadora()
 		let cenaB = CenaContadora()
 		engine.addLevel(cenaA)
@@ -150,7 +151,7 @@ final class LoopTests: XCTestCase
 		XCTAssertNotNil(engine.windowManager?.currentImage())
 	}
 
-	func testTrocaDeCenaInterrompeOsPassosDoQuadro()
+	func testTrocaDeCenaAconteceNoInicioDoQuadroSeguinte()
 	{
 		let rig = makeRig()
 		let engine = rig.engine
@@ -158,16 +159,17 @@ final class LoopTests: XCTestCase
 		let cenaB = rig.cenaB
 		cenaA.trocarPara = 1
 
-		//Um quadro de 1/20 s = 3 passos; a troca acontece no primeiro
+		//Um quadro de 1/20 s = 3 passos; o pedido e no primeiro, mas a cena
+		//que pediu termina o quadro e e desenhada; a nova nasce no proximo
 		let steps = engine.tick(1.0 / 20.0)
-		XCTAssertEqual(steps, 1)
-		XCTAssertTrue(engine.currentLevel === cenaB)
+		XCTAssertEqual(steps, 3)
+		XCTAssertTrue(engine.currentLevel === cenaA)
 		XCTAssertEqual(cenaB.passos, 0, "a cena nova so roda no proximo quadro")
-		XCTAssertNil(engine.windowManager?.currentImage(), "o quadro da troca nao e apresentado")
+		XCTAssertNotNil(engine.windowManager?.currentImage())
 
 		engine.tick(1.0 / 60.0)
+		XCTAssertTrue(engine.currentLevel === cenaB)
 		XCTAssertEqual(cenaB.passos, 1)
-		XCTAssertNotNil(engine.windowManager?.currentImage())
 	}
 
 	func testSaltoDeTempoELimitado()

@@ -23,6 +23,11 @@ open class SGLevel
 	//fixo antes de execute(); limpo em free()
 	public let scheduler = SGScheduler()
 
+	//Tweens da cena e a raiz da arvore de nos (Fase 4), ambos avancados por
+	//passo e a raiz desenhada depois das camadas e dos sprites soltos
+	public let tweens = SGTweenManager()
+	public let root = SGNode(name: "root")
+
 	public init() {}
 
 	public func setGameManager(_ manager: SGEngine)
@@ -36,6 +41,32 @@ open class SGLevel
 	************************************************************/
 	open func execute() {}
 	open func initScene() {}
+
+	// ---- ciclo de vida (Fase 4) --------------------------------------------------
+
+	//Imagens a decodificar fora da thread principal antes de entrar; a cena
+	//anterior segue rodando e o motor mostra a barra de carregamento
+	open func preloadImages() -> [URL] { return [] }
+
+	//Depois de initScene, a cada entrada
+	open func onEnter() {}
+	//Antes de free, ao sair
+	open func onExit() {}
+	//Coberta por um push, ou app em segundo plano
+	open func onPause() {}
+	//De volta ao topo, ou app de volta
+	open func onResume() {}
+	//A acao "voltar": true consome; false deixa o gerenciador desempilhar
+	open func onBack() -> Bool { return false }
+
+	//Um passo fixo da cena, na ordem: agendador, tweens, logica, sprites e nos
+	public func step(_ dt: TimeInterval)
+	{
+		scheduler.update(dt)
+		tweens.update(dt)
+		execute()
+		update()
+	}
 
 	/***********************************************************
 	*Name: render
@@ -65,6 +96,12 @@ open class SGLevel
 			{
 				sprite.render(renderer)
 			}
+		}
+
+		//A raiz vazia (cenas que so usam vetSprites) nao empilha nada
+		if !root.children.isEmpty
+		{
+			root.render(renderer)
 		}
 	}
 
@@ -99,6 +136,8 @@ open class SGLevel
 	************************************************************/
 	open func update()
 	{
+		let dt = SGTimeManager.getDeltaTime()
+
 		for index in 0 ..< vetLayers.count
 		{
 			vetLayers[index].scrollLayer()
@@ -106,8 +145,10 @@ open class SGLevel
 
 		for index in 0 ..< vetSprites.count
 		{
-			vetSprites[index].updateSprite()
+			vetSprites[index].update(dt)
 		}
+
+		root.update(dt)
 	}
 
 	/***********************************************************
@@ -278,6 +319,8 @@ open class SGLevel
 	open func free()
 	{
 		scheduler.cancelAll()
+		tweens.cancelAll()
+		root.clearChildren()
 		vetSprites.removeAll()
 
 		for layer in vetLayers { layer.free() }

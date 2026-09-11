@@ -17,6 +17,7 @@ final class CenaIso: SGLevel
 		                            coresDoMapa(), SGVector2D(32, 32), true)
 		//O TOPO DO LOSANGO DA CELULA (0, 0) NO MEIO DA LARGURA DO MUNDO
 		camada.offset.setXY(480, 20)
+		camada.snapOffset()
 		layer = camada
 
 		//A CAMERA MOSTRA UM MUNDO DE 960x540, COMO NO JOGO

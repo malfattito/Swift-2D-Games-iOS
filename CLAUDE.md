@@ -29,8 +29,8 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 
 ## Arquitetura (o que é específico de plataforma)
 - `SGWindowManager.swift` — núcleo **portável**: back buffer (`CGBitmapContext`
-  y-down), `drawString` (CoreText, fonte cacheada), `presentFrame`, `savePNG`.
-  Publica o quadro pronto via o protocolo `SGRenderSurface`.
+  y-down), `presentFrame`, `savePNG`. Publica o quadro pronto via o protocolo
+  `SGRenderSurface`. Só o `SGCoreGraphicsRenderer` desenha nele.
 - `Sources/SGames2DHost/` — o host Apple, módulo `SGames2DHost`:
   `SGSurface+iOS.swift` (`UIView` layer-hosting: mostra o quadro em `CALayer` com
   `magnificationFilter = .nearest` e reconhece os gestos UIKit, alimentando a
@@ -38,6 +38,45 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   `engine.accelerometer`/`gyroscope`, que no core são só portadores de valor).
   Regra: host → core, nunca o contrário (`tool/check_core_imports.sh`).
   Veja `docs/ARCHITECTURE.md`.
+
+## Laço, threads e ciclo de vida (Fases 0 a 2)
+- **Uma só thread, passo fixo:** não há thread do laço. O host chama
+  `engine.tick(dt)` a cada quadro da tela (`SGDisplayLinkDriver`, CADisplayLink
+  na thread principal); o motor converte o dt em passos de `fixedDeltaTime`
+  (`SGGameLoop`, teto `maxUpdatesPerFrame`, salto máximo 0,25 s). O jogo do
+  avião fixa `engine.fixedDeltaTime = 1/30` em `GameEntry` porque as cenas usam
+  velocidades por quadro. Não há locks no core. Nos testes, `stepOnce()` dá um
+  passo e `SGManualClock` substitui o relógio.
+- **Bordas de toque por passo:** `SGTouchScreen.beginFrame()` no primeiro passo
+  do quadro, `beginStep()` nos seguintes; um toque é visto uma vez a 30, 60 ou
+  120 Hz. A posição do toque passa pelo mesmo duplo buffer.
+- **Ciclo de vida do app:** o `GameViewController` observa
+  `willResignActive`/`didBecomeActive` e chama `engine.pause()`/`resume()`, para
+  e retoma o display link e o `SGMotionDriver`. `SGAudioSession.configure()`
+  (host) põe a sessão em `.ambient` (respeita o interruptor de silêncio) e
+  trata interrupções com `SGSoundManager.pauseAll()/resumeAll()`, que aninham.
+- **Asset ausente não derruba o app:** `SGImageManager.loadImageOrPlaceholder`
+  devolve um xadrez magenta/preto e loga (`SGLog`, `os.Logger`);
+  `Resources.image/sound` logam e devolvem um caminho inexistente. Só o back
+  buffer ainda usa `fatalError`. `SGEngine.quit()` no iOS volta à primeira cena
+  (nunca `exit(0)`).
+- **Cenas (Fase 4):** `engine.scenes` (`SGSceneManager`) registra por
+  `SGSceneKey` (`Cena.key`); `switchTo` é enfileirado e aplicado no início do
+  quadro seguinte, depois da pré-carga (`preloadImages()`, decodificada fora da
+  thread principal com barra de carregamento); `push`/`pop` pausam e retomam a
+  cena de baixo e restauram a câmera. Ciclo: `initScene` → `onEnter` → … →
+  `onExit` → `free`. `setCurrentLevel(índice)` e `start(at:)` seguem valendo
+  pela ordem de registro. Nos testes, `awaitLoading(engine)` roda o run loop
+  até a pré-carga acabar.
+- **Nós (Fase 4):** `SGSprite` é um `SGNode` (transformação, `zIndex`, filhos,
+  `velocity`, `SGBehavior`); `SGLevel.root` é a árvore da cena. O render
+  interpola entre o passo anterior e o atual (`interpolatesFrames`, ligado):
+  o motor desenha a cada quadro da tela com `loop.alpha`; um nó que reaparece
+  ou teleporta chama `snapTransform()` (automático ao ficar visível); as camadas
+  interpolam o scroll (`snapOffset()` depois de pôr o offset à mão).
+- Cada `SGLevel` tem `scheduler` (`after`/`every`), `tweens`
+  (`SGTween`/`SGEasing`) e `root`, avançados por `step(dt)` antes de
+  `execute()`/`update()` e limpos em `free()`.
 
 ## Resolução de design 1920x1080 (Fase 3)
 - As cenas são escritas em **unidades de design**, 1920x1080 por padrão
@@ -67,7 +106,9 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   swift test` reescreve.
 
 ## Convenções (herdadas do desktop)
-- Tiles/sprites são **pré-invertidos** no fatiamento (o back buffer é y-down),
+- O back buffer é y-down; o `SGCoreGraphicsRenderer` recorta e pré-inverte cada
+  quadro uma vez (cache por textura e retângulo). Ninguém mais fatia imagens.
+- (Regra antiga) Tiles/sprites são **pré-invertidos** no fatiamento (o back buffer é y-down),
   então o laço quente desenha com um único `g.draw`. Ao mexer em desenho de
   tiles/sprites, mantenha essa invariante (`SGImage.flippedVertically`).
 - Comentários e nomes de jogo em português, no estilo do porte.

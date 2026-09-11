@@ -54,6 +54,21 @@ Consequências:
 - **Salto de tempo limitado**: 10 s parado no depurador viram
   `maxUpdatesPerFrame` passos, não 600.
 
+## Cenas e nós (Fase 4)
+
+`SGSceneManager` guarda instâncias e fábricas por `SGSceneKey`, uma pilha
+para push/pop (câmera salva por entrada) e um pedido pendente, aplicado no
+início do próximo quadro quando a pré-carga terminou. A pré-carga decodifica
+as imagens de `preloadImages()` em `DispatchQueue.global` e as entrega na
+thread principal; o motor desenha a barra enquanto `scenes.isLoading`.
+
+`SGNode` é a árvore: transformação relativa ao pai, `zIndex`, `velocity`,
+behaviors. `update(dt)` grava a transformação do passo anterior; `render`
+empilha a transformação interpolada por `renderer.interpolation`
+(= `loop.alpha`) e desenha os filhos por `zIndex`. `SGSprite` é um nó com
+`SGAnimationController`. Com interpolação, o motor desenha a cada quadro da
+tela: lógica a 30 Hz, movimento a 60 ou 120 fps.
+
 ## Render (Fase 3)
 
 ```

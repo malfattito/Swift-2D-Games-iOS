@@ -41,6 +41,7 @@ public final class SGOrthoLayer: SGLayer
 	public override func render(_ renderer: SGRenderer)
 	{
 		guard isReadyToRender() else { return }
+		beginRender(renderer)
 
 		//A area visivel no espaco da camada: com a camera, nao e mais a tela
 		let cull = renderer.cullRect
@@ -57,8 +58,8 @@ public final class SGOrthoLayer: SGLayer
 
 		//Comeca pelo primeiro bloco que toca a borda esquerda/superior da area
 		//visivel, seja o offset positivo ou negativo
-		let startX = SGOrthoLayer.firstVisibleBlock(offset.getX() - minX, blockW, layerSizeX)
-		let startY = SGOrthoLayer.firstVisibleBlock(offset.getY() - minY, blockH, layerSizeY)
+		let startX = SGOrthoLayer.firstVisibleBlock(drawOffset.x - minX, blockW, layerSizeX)
+		let startY = SGOrthoLayer.firstVisibleBlock(drawOffset.y - minY, blockH, layerSizeY)
 
 		var xBlock = startX.block
 		var yBlock = startY.block

@@ -15,6 +15,11 @@ open class SGLayer
 	//Class attributes
 	public var offset = SGVector2D()
 	public var speed = SGVector2D()
+
+	//Offset do passo anterior (para interpolar o scroll entre passos) e o
+	//offset que o quadro corrente desenha
+	private var previousOffset: SGVector2D?
+	var drawOffset = SGVector2D()
 	public weak var gameManager: SGEngine?
 
 	//Mapa de blocos: o indice do quadro por celula, ou nil onde ha um buraco
@@ -182,8 +187,28 @@ open class SGLayer
 	************************************************************/
 	public func scrollLayer()
 	{
+		previousOffset = offset
 		offset.setX(offset.getX() + speed.getX())
 		offset.setY(offset.getY() + speed.getY())
+	}
+
+	//Um offset posto pela cena (teleporte) nao interpola
+	public func snapOffset()
+	{
+		previousOffset = nil
+	}
+
+	//Fixa o offset deste quadro: entre o passo anterior e o atual
+	func beginRender(_ renderer: SGRenderer)
+	{
+		if let previous = previousOffset, renderer.interpolation < 1
+		{
+			drawOffset = previous.lerp(offset, renderer.interpolation)
+		}
+		else
+		{
+			drawOffset = offset
+		}
 	}
 
 	/***********************************************************

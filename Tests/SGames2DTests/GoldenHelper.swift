@@ -3,6 +3,7 @@
 //arquivos; golden inexistente falha com instrucoes.
 
 import Foundation
+import SGames2D
 import SGames2DTesting
 import XCTest
 
@@ -14,6 +15,17 @@ enum Goldens
 	{
 		guard let value = ProcessInfo.processInfo.environment["UPDATE_GOLDENS"] else { return false }
 		return !value.isEmpty && value != "0" && value != "false"
+	}
+}
+
+//Roda o run loop principal ate a pre-carga da proxima cena terminar (as
+//entregas chegam pela thread principal)
+func awaitLoading(_ engine: SGEngine, timeout: TimeInterval = 5)
+{
+	let deadline = Date().addingTimeInterval(timeout)
+	while engine.scenes.isLoading && Date() < deadline
+	{
+		RunLoop.main.run(until: Date().addingTimeInterval(0.005))
 	}
 }
 

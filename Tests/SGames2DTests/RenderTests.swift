@@ -200,7 +200,9 @@ final class RenderTests: XCTestCase
 		engine.renderer = recorder
 		registerScenes(engine)
 		engine.setCurrentLevel(cena.rawValue)
+		awaitLoading(engine)
 		for _ in 0 ..< steps { engine.stepOnce() }
+		XCTAssertTrue(engine.scenes.currentKey == cena.key)
 		return recorder
 	}
 

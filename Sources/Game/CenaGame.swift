@@ -40,6 +40,14 @@ final class CenaGame: SGLevel
 	private var hit: SGSoundEffect?
 	private var click: SGSoundEffect?
 
+	//AS IMAGENS DA CENA SAO DECODIFICADAS ANTES DA TROCA, FORA DA THREAD
+	//PRINCIPAL, ENQUANTO O MENU CONTINUA RODANDO COM A BARRA DE CARREGAMENTO
+	override func preloadImages() -> [URL]
+	{
+		return ["spr_airplane", "spr_enemy", "spr_shot", "spr_bigexplosion", "spr_elements", "btn_exit"]
+			.map { Resources.image($0) } + [Resources.image("lay_level", "bmp")]
+	}
+
 	override func initScene()
 	{
 		//REINICIA OS ATRIBUTOS PARA O INICIO DE UM NOVO JOGO

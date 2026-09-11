@@ -53,6 +53,7 @@ public final class SGIsoLayer: SGLayer
 	public override func render(_ renderer: SGRenderer)
 	{
 		guard isReadyToRender() else { return }
+		beginRender(renderer)
 
 		let cull = renderer.cullRect
 		guard !cull.isNull, !cull.isEmpty else { return }
@@ -61,8 +62,8 @@ public final class SGIsoLayer: SGLayer
 		let halfHeight = blockSize.getY() / 2.0
 		let blockWidth = blockSize.getX()
 		let blockHeight = blockSize.getY()
-		let offsetX = offset.getX()
-		let offsetY = offset.getY()
+		let offsetX = drawOffset.x
+		let offsetY = drawOffset.y
 		let columns = Int(layerSize.getX())
 		let lines = Int(layerSize.getY())
 

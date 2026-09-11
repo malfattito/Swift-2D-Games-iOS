@@ -12,12 +12,14 @@ func registerScenes(_ engine: SGEngine)
 	//velocidades para unidades por segundo (Fase 4), subir para 1/60.
 	engine.fixedDeltaTime = 1.0 / 30.0
 
-	engine.addLevel(CenaAbertura())   //Cena.abertura  = 0
-	engine.addLevel(CenaMenu())       //Cena.menu      = 1
-	engine.addLevel(CenaGame())       //Cena.game      = 2
-	engine.addLevel(CenaCreditos())   //Cena.creditos  = 3
-	engine.addLevel(CenaControles())  //Cena.controles = 4
-	//Demonstracoes de capacidade do motor, fora do menu (Fase 4)
-	engine.addLevel(CenaIso())        //Cena.iso       = 5
-	engine.addLevel(CenaTopDown())    //Cena.topdown   = 6
+	//Registro por chave tipada, na ordem do enum (setCurrentLevel(indice)
+	//continua valendo por essa ordem)
+	engine.scenes.registerInstance(Cena.abertura.key, CenaAbertura())
+	engine.scenes.registerInstance(Cena.menu.key, CenaMenu())
+	engine.scenes.registerInstance(Cena.game.key, CenaGame())
+	engine.scenes.registerInstance(Cena.creditos.key, CenaCreditos())
+	engine.scenes.registerInstance(Cena.controles.key, CenaControles())
+	//Demonstracoes de capacidade do motor, fora do menu
+	engine.scenes.registerInstance(Cena.iso.key, CenaIso())
+	engine.scenes.registerInstance(Cena.topdown.key, CenaTopDown())
 }

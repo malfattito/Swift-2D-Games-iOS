@@ -5,16 +5,19 @@
 
 import SGames2D
 
-enum Cena: Int
+enum Cena: Int, CaseIterable
 {
 	case abertura = 0
 	case menu = 1
 	case game = 2
 	case creditos = 3
 	case controles = 4
-	//Demonstracoes de capacidade do motor, fora do fluxo do menu (Fase 4)
+	//Demonstracoes de capacidade do motor, fora do fluxo do menu
 	case iso = 5
 	case topdown = 6
+
+	//A chave tipada da cena no gerenciador (o rawValue so ordena o registro)
+	var key: SGSceneKey { return SGSceneKey(String(describing: self)) }
 }
 
 //A paleta de cores do mapa lay_level.bmp, compartilhada pelas cenas que usam a
@@ -37,9 +40,10 @@ func coresDoMapa() -> [SGColorIndex]
 
 extension SGLevel
 {
-	//Troca a cena corrente pelo nome, em vez de um numero solto
+	//Pede a troca de cena pelo nome; acontece no inicio do proximo quadro,
+	//depois da pre-carga da cena de destino
 	func irParaCena(_ cena: Cena)
 	{
-		gameManager?.setCurrentLevel(cena.rawValue)
+		gameManager?.scenes.switchTo(cena.key)
 	}
 }

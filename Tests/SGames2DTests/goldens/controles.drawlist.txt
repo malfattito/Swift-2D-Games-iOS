@@ -1,5 +1,7 @@
 begin(visible=[0 0 1920 1080] clear=#FF0000FF) @identity
 pushCamera(position=(960, 540) zoom=1 rotation=0 cull=[0 0 1920 1080]) @identity
-  image(controls.png src=[0 0 1571 742] at=(960, 540) anchor=(0.5, 0.5) scale=(1.15, 1.15)) @identity
+  pushTransform(translation=(960, 540) rotation=0 scale=(1.15, 1.15) cull=[-834.783 -469.565 834.783 469.565]) @[1.15 0 0 1.15 960 540]
+    image(controls.png src=[0 0 1571 742] at=(0, 0) anchor=(0.5, 0.5)) @[1.15 0 0 1.15 960 540]
+  pop() @identity
 pop() @identity
 end() @identity

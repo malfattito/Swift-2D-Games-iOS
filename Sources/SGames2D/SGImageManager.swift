@@ -49,6 +49,18 @@ public enum SGImageManager
 		cache.removeAll()
 	}
 
+	//Ja carregada? (a pre-carga so decodifica o que falta)
+	public static func cached(_ url: URL) -> SGImage?
+	{
+		return cache[url]
+	}
+
+	//Entrega de uma imagem decodificada fora da thread principal
+	public static func store(_ image: SGImage, for url: URL)
+	{
+		cache[url] = image
+	}
+
 	/***********************************************************
 	*Name: loadImageOrPlaceholder
 	*Description: like loadImage, but a missing or unreadable file yields a

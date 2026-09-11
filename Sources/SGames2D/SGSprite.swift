@@ -8,23 +8,42 @@
 import CoreGraphics
 import Foundation
 
-public final class SGSprite
+// Um sprite e um NO da arvore de cena (Fase 4): position/zoom/angle sao a
+// transformacao do no, o render passa por SGNode (com interpolacao entre
+// passos) e onRender desenha o quadro corrente na origem. A API herdada do
+// JGames2D (position, zoom, angle, vetAnim...) continua valendo.
+public final class SGSprite: SGNode
 {
 	//Class attributes
-	private var currentAnimation: Int = -1
 	private var mirror: Bool = false
 	private let countLines: Int
 	private let countColumns: Int
 
 	public var speed = SGVector2D()
-	public var position = SGVector2D()
 	public var direction = SGVector2D()
-	public var zoom = SGVector2D(1, 1)
 	public var spriteImage: SGImage?
-	public var vetAnim: [SGAnimation] = []
+	public let animation = SGAnimationController()
 	public weak var gameManager: SGEngine?
-	public var visible = true
 	public var autoRender = false
+
+	//Ancora do quadro em fracao (0.5, 0.5 = centro, como o JGSprite)
+	public var anchor = SGVector2D.half
+	public var opacity = 1.0
+
+	//API herdada: zoom e a escala do no, angle a rotacao
+	public var zoom: SGVector2D
+	{
+		get { return scale }
+		set { scale = newValue }
+	}
+
+	public var angle: CGFloat
+	{
+		get { return CGFloat(rotation) }
+		set { rotation = Double(newValue) }
+	}
+
+	public var vetAnim: [SGAnimation] { return animation.animations }
 
 	//Movimento temporizado (moveTo): interpola da posicao inicial ate a final
 	private let moveTimer = SGTimer(0)
@@ -35,7 +54,6 @@ public final class SGSprite
 	public var imageHeight = 0
 	public var frameWidth = 0
 	public var frameHeight = 0
-	public var angle: CGFloat = 0.0
 
 	/***********************************************************
 	*Name: SGSprite
@@ -48,6 +66,7 @@ public final class SGSprite
 		countLines = lines
 		countColumns = columns
 		gameManager = manager
+		super.init()
 	}
 
 	/***********************************************************
@@ -125,16 +144,10 @@ public final class SGSprite
 			return
 		}
 
-		let animation = SGAnimation(frames)
-		animation.setLoop(repeatLoop)
-		animation.setFPS(fps)
-
-		vetAnim.append(animation)
-
-		if vetAnim.count == 1
-		{
-			currentAnimation = 0
-		}
+		let sequence = SGAnimation(frames)
+		sequence.setLoop(repeatLoop)
+		sequence.setFPS(fps)
+		animation.add(sequence)
 	}
 
 	/***********************************************************
@@ -145,52 +158,31 @@ public final class SGSprite
 	************************************************************/
 	public func setCurrentAnimation(_ index: Int)
 	{
-		if index < 0 || index > vetAnim.count - 1
-		{
-			return
-		}
-
-		if index != currentAnimation
-		{
-			currentAnimation = index
-			restartAnimation()
-		}
+		animation.play(index)
 	}
 
-	public func getCurrentAnimationIndex() -> Int { return currentAnimation }
+	public func getCurrentAnimationIndex() -> Int { return animation.current }
 
 	public func getCurrentAnimation() -> SGAnimation?
 	{
-		if currentAnimation < 0 || currentAnimation >= vetAnim.count
-		{
-			return nil
-		}
-
-		return vetAnim[currentAnimation]
+		return animation.currentAnimation
 	}
 
 	public func restartAnimation()
 	{
-		if currentAnimation >= 0 && currentAnimation < vetAnim.count
-		{
-			vetAnim[currentAnimation].restart()
-		}
+		animation.restart()
 	}
 
-	/***********************************************************
-	*Name: updateSprite
-	*Description: updates the sprite states
-	*Parameters: none
-	*Return: none
-	************************************************************/
+	//Compatibilidade: um passo do sprite fora da arvore (SGLevel.update)
 	public func updateSprite()
 	{
-		updateMove()
+		update(SGTimeManager.getDeltaTime())
+	}
 
-		if currentAnimation >= 0 && currentAnimation < vetAnim.count
-		{
-			vetAnim[currentAnimation].update()
-		}
+	public override func onUpdate(_ dt: TimeInterval)
+	{
+		updateMove()
+		animation.update()
 	}
 
 	/***********************************************************
@@ -267,33 +259,23 @@ public final class SGSprite
 	*Parameters: none / SGVector2D
 	*Return: none
 	************************************************************/
-	public func render(_ renderer: SGRenderer)
+	//Desenha o quadro corrente na origem do no (a transformacao ja foi
+	//empilhada por SGNode.render, interpolada entre passos)
+	public override func onRender(_ renderer: SGRenderer)
 	{
-		render(renderer, at: position)
-	}
-
-	//Desenha o quadro corrente ancorado no centro de `position`: espelho e
-	//zoom pela escala, rotacao pelo angulo. O renderer faz o culling.
-	public func render(_ renderer: SGRenderer, at position: SGVector2D)
-	{
-		guard visible, let image = spriteImage, frameCount > 0 else
+		guard let image = spriteImage, frameCount > 0 else
 		{
 			return
 		}
 
-		renderer.drawImage(image, source: frameRect(getRenderFrameIndex()), position: position,
-		                   anchor: .half, scale: zoom, rotation: Double(angle),
-		                   flipX: mirror, flipY: false, opacity: 1)
+		renderer.drawImage(image, source: frameRect(getRenderFrameIndex()), position: .zero,
+		                   anchor: anchor, scale: .one, rotation: 0,
+		                   flipX: mirror, flipY: false, opacity: opacity)
 	}
 
 	private func getRenderFrameIndex() -> Int
 	{
-		if vetAnim.isEmpty || currentAnimation < 0
-		{
-			return 0
-		}
-
-		let frameIndex = vetAnim[currentAnimation].getCurrentFrameIndex()
+		let frameIndex = animation.frame
 		return (frameIndex >= 0 && frameIndex < frameCount) ? frameIndex : 0
 	}
 

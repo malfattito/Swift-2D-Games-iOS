@@ -210,6 +210,7 @@ public final class SGTopDownLayer: SGLayer
 	public override func render(_ renderer: SGRenderer)
 	{
 		guard isReadyToRender() else { return }
+		beginRender(renderer)
 
 		let cull = renderer.cullRect
 		guard !cull.isNull, !cull.isEmpty else { return }
@@ -220,10 +221,10 @@ public final class SGTopDownLayer: SGLayer
 		let columns = Int(layerSize.getX())
 		let lines = Int(layerSize.getY())
 
-		let firstColumn = Int(((Double(cull.minX) - offset.getX()) / blockWidth).rounded(.down))
-		let lastColumn = Int(((Double(cull.maxX) - offset.getX()) / blockWidth).rounded(.up))
-		let firstLine = Int(((Double(cull.minY) - offset.getY()) / blockHeight).rounded(.down))
-		let lastLine = Int(((Double(cull.maxY) - offset.getY()) / blockHeight).rounded(.up))
+		let firstColumn = Int(((Double(cull.minX) - drawOffset.x) / blockWidth).rounded(.down))
+		let lastColumn = Int(((Double(cull.maxX) - drawOffset.x) / blockWidth).rounded(.up))
+		let firstLine = Int(((Double(cull.minY) - drawOffset.y) / blockHeight).rounded(.down))
+		let lastLine = Int(((Double(cull.maxY) - drawOffset.y) / blockHeight).rounded(.up))
 
 		//O CHAO
 		for line in firstLine ... max(firstLine, lastLine)
@@ -233,8 +234,8 @@ public final class SGTopDownLayer: SGLayer
 				let blockIndex = SGLayer.wrap(column, columns) + SGLayer.wrap(line, lines) * columns
 				guard blockIndex < vetBlocks.count, let frame = vetBlocks[blockIndex] else { continue }
 
-				let blockX = offset.getX() + Double(column) * blockWidth
-				let blockY = offset.getY() + Double(line) * blockHeight
+				let blockX = drawOffset.x + Double(column) * blockWidth
+				let blockY = drawOffset.y + Double(line) * blockHeight
 				drawBlock(renderer, frame, blockX, blockY, blockWidth, blockHeight)
 			}
 		}
@@ -271,8 +272,8 @@ public final class SGTopDownLayer: SGLayer
 					continue
 				}
 
-				let centerX = offset.getX() + (Double(column) + 0.5) * blockWidth
-				let centerY = offset.getY() + (Double(line) + 0.5) * blockHeight
+				let centerX = drawOffset.x + (Double(column) + 0.5) * blockWidth
+				let centerY = drawOffset.y + (Double(line) + 0.5) * blockHeight
 				let deltaX = centerX - cameraX
 				let deltaY = centerY - cameraY
 
@@ -354,8 +355,8 @@ public final class SGTopDownLayer: SGLayer
 		let wallIndex = getWallFrameIndex(roofIndex)
 		let blockWidth = blockSize.getX()
 		let blockHeight = blockSize.getY()
-		let x = offset.getX() + Double(column) * blockWidth
-		let y = offset.getY() + Double(line) * blockHeight
+		let x = drawOffset.x + Double(column) * blockWidth
+		let y = drawOffset.y + Double(line) * blockHeight
 
 		//Uma face encostada num vizinho da mesma altura e interna: nao desenha
 		let westHeight = getHeightByCell(column - 1, line)

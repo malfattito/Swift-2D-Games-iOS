@@ -1,0 +1,294 @@
+/***********************************************************************
+*Name: SGSceneManager
+*Description: registers scenes by key (as instances or lazy factories),
+*             switches between them and keeps a stack for push/pop. A
+*             switch is QUEUED: the scene that asked keeps running, the
+*             target's images are decoded off the main thread (the engine
+*             draws a loading bar meanwhile) and the change is applied at
+*             the start of the next frame that finds it ready. On push the
+*             camera is saved and the scene below is paused; pop restores
+*             both. Mirrors the Dart SceneManager.
+*Author: Silvano Malfatti
+************************************************************************/
+
+import Foundation
+
+public final class SGSceneManager
+{
+	private unowned let engine: SGEngine
+
+	private var factories: [SGSceneKey: () -> SGLevel] = [:]
+	private var instances: [SGSceneKey: SGLevel] = [:]
+	private var order: [SGSceneKey] = []
+
+	public private(set) var current: SGLevel?
+	public private(set) var currentKey: SGSceneKey?
+	public private(set) var switchCount = 0
+
+	private struct StackEntry
+	{
+		let key: SGSceneKey
+		let level: SGLevel
+		let camera: SGCameraState
+	}
+
+	private var stack: [StackEntry] = []
+
+	private enum Mode { case replace, push }
+
+	private final class Pending
+	{
+		let key: SGSceneKey
+		let level: SGLevel
+		let mode: Mode
+		var ready = false
+		var cancelled = false
+		var loaded = 0
+		var total = 0
+
+		init(key: SGSceneKey, level: SGLevel, mode: Mode)
+		{
+			self.key = key; self.level = level; self.mode = mode
+		}
+	}
+
+	private var pending: Pending?
+
+	//Ha uma troca pedida e ainda nao aplicada (carregando ou pronta)
+	public var hasPending: Bool { return pending != nil }
+
+	//Progresso da pre-carga em curso, para a barra de carregamento
+	public var isLoading: Bool { return pending.map { !$0.ready } ?? false }
+	public var loadProgress: Double
+	{
+		guard let p = pending, p.total > 0 else { return isLoading ? 0 : 1 }
+		return Double(p.loaded) / Double(p.total)
+	}
+	public var onLoadProgress: ((Double) -> Void)?
+
+	init(engine: SGEngine)
+	{
+		self.engine = engine
+	}
+
+	// ---- registro ---------------------------------------------------------------
+
+	public func register(_ key: SGSceneKey, _ factory: @escaping () -> SGLevel)
+	{
+		factories[key] = factory
+		if !order.contains(key) { order.append(key) }
+	}
+
+	public func registerInstance(_ key: SGSceneKey, _ level: SGLevel)
+	{
+		level.setGameManager(engine)
+		instances[key] = level
+		if !order.contains(key) { order.append(key) }
+	}
+
+	public var keys: [SGSceneKey] { return order }
+
+	public func key(at index: Int) -> SGSceneKey?
+	{
+		guard index >= 0, index < order.count else { return nil }
+		return order[index]
+	}
+
+	public func isRegistered(_ key: SGSceneKey) -> Bool
+	{
+		return instances[key] != nil || factories[key] != nil
+	}
+
+	//A instancia da cena, criada na primeira vez que e pedida
+	public func instance(_ key: SGSceneKey) -> SGLevel?
+	{
+		if let level = instances[key] { return level }
+		guard let factory = factories[key] else { return nil }
+		let level = factory()
+		level.setGameManager(engine)
+		instances[key] = level
+		return level
+	}
+
+	// ---- trocas ---------------------------------------------------------------
+
+	//Troca a cena corrente (a pilha e esvaziada). Aplicada no proximo quadro.
+	public func switchTo(_ key: SGSceneKey)
+	{
+		request(key, .replace)
+	}
+
+	//Empilha: a cena corrente pausa e fica por baixo; a camera e salva
+	public func push(_ key: SGSceneKey)
+	{
+		request(key, .push)
+	}
+
+	public var canPop: Bool { return !stack.isEmpty }
+
+	//Volta para a cena de baixo, retomando-a e restaurando a camera
+	@discardableResult
+	public func pop() -> Bool
+	{
+		guard let entry = stack.popLast() else { return false }
+
+		pending?.cancelled = true
+		pending = nil
+
+		let leaving = current
+		leaving?.onExit()
+		leaving?.free()
+
+		current = entry.level
+		currentKey = entry.key
+		engine.camera.restore(entry.camera)
+		engine.touchScreen.reset()
+		entry.level.onResume()
+		switchCount += 1
+		return true
+	}
+
+	private func request(_ key: SGSceneKey, _ mode: Mode)
+	{
+		guard let level = instance(key) else
+		{
+			SGLog.error("SGSceneManager: cena \(key) nao registrada")
+			return
+		}
+
+		if let old = pending
+		{
+			SGLog.warning("SGSceneManager: pedido de \(key) substitui o de \(old.key) ainda pendente")
+			old.cancelled = true
+		}
+
+		let p = Pending(key: key, level: level, mode: mode)
+		pending = p
+		startLoading(p)
+	}
+
+	private func startLoading(_ p: Pending)
+	{
+		let urls = p.level.preloadImages().filter { SGImageManager.cached($0) == nil }
+		p.total = urls.count
+
+		guard !urls.isEmpty else
+		{
+			p.ready = true
+			return
+		}
+
+		//Decodifica fora da thread principal; entrega uma a uma na principal
+		let group = DispatchGroup()
+		for url in urls
+		{
+			group.enter()
+			DispatchQueue.global(qos: .userInitiated).async
+			{
+				let image = SGImage(url: url)
+				DispatchQueue.main.async
+				{
+					if let image = image, !p.cancelled
+					{
+						SGImageManager.store(image, for: url)
+					}
+					p.loaded += 1
+					self.onLoadProgress?(self.loadProgress)
+					group.leave()
+				}
+			}
+		}
+
+		group.notify(queue: .main)
+		{
+			p.ready = true
+		}
+	}
+
+	/***********************************************************
+	*Name: applyPending
+	*Description: called by the engine at the start of a frame. Performs the
+	*             queued switch or push once its preload is done: the old
+	*             scene exits (and is freed on a plain switch, paused on a
+	*             push), the camera is reset (or saved), the new scene is
+	*             built (initScene) and entered.
+	*Parameters: none
+	*Return: Bool (a change happened)
+	************************************************************/
+	@discardableResult
+	public func applyPending() -> Bool
+	{
+		guard let p = pending, p.ready, !p.cancelled else { return false }
+		pending = nil
+
+		let leaving = current
+
+		switch p.mode
+		{
+		case .replace:
+			leaving?.onExit()
+			leaving?.free()
+			for entry in stack
+			{
+				entry.level.onExit()
+				entry.level.free()
+			}
+			stack.removeAll()
+			engine.camera.reset()
+
+		case .push:
+			if let leaving = leaving, let leavingKey = currentKey
+			{
+				leaving.onPause()
+				stack.append(StackEntry(key: leavingKey, level: leaving, camera: engine.camera.save()))
+			}
+			engine.camera.reset()
+		}
+
+		current = p.level
+		currentKey = p.key
+		SGTimeManager.restart()
+		engine.loop.reset()
+		engine.touchScreen.reset()
+
+		p.level.initScene()
+		p.level.onEnter()
+		switchCount += 1
+		return true
+	}
+
+	//A acao "voltar" (botao do sistema, ESC): a cena pode consumir; senao
+	//desempilha; na raiz nao ha o que fazer
+	@discardableResult
+	public func handleBack() -> Bool
+	{
+		if current?.onBack() == true { return true }
+		return pop()
+	}
+
+	public func pauseCurrent()
+	{
+		current?.onPause()
+	}
+
+	public func resumeCurrent()
+	{
+		current?.onResume()
+	}
+
+	public func dispose()
+	{
+		pending?.cancelled = true
+		pending = nil
+		current?.onExit()
+		current?.free()
+		for entry in stack
+		{
+			entry.level.onExit()
+			entry.level.free()
+		}
+		stack.removeAll()
+		current = nil
+		currentKey = nil
+	}
+}

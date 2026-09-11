@@ -22,8 +22,13 @@ public final class SGEngine
 	public let touchScreen = SGTouchScreen()
 	public let accelerometer = SGAccelerometer()
 	public let gyroscope = SGGyroscope()
-	public var currentLevel: SGLevel?
-	private var vetLevels: [SGLevel] = []
+	//Cenas por chave, com fila de troca, pilha e pre-carga (Fase 4)
+	public private(set) lazy var scenes = SGSceneManager(engine: self)
+	public var currentLevel: SGLevel? { return scenes.current }
+
+	//Interpola o desenho entre dois passos (desenha a cada quadro da tela,
+	//mesmo sem passo novo); desligado, desenha so quando a logica andou
+	public var interpolatesFrames = true
 
 	//Resolucao de design e como ela cai na tela; a camera do mundo; o renderer
 	//(o back buffer CoreGraphics por padrao, o gravador nos testes)
@@ -95,8 +100,9 @@ public final class SGEngine
 	************************************************************/
 	public func addLevel(_ newLevel: SGLevel)
 	{
-		newLevel.setGameManager(self)
-		vetLevels.append(newLevel)
+		//Chave pela ordem de registro: "level0", "level1"...; o jogo registra
+		//as suas por nome em engine.scenes
+		scenes.registerInstance(SGSceneKey("level\(scenes.keys.count)"), newLevel)
 	}
 
 	/***********************************************************
@@ -108,19 +114,14 @@ public final class SGEngine
 	************************************************************/
 	public func setCurrentLevel(_ levelIndex: Int)
 	{
-		guard levelIndex >= 0 && levelIndex < vetLevels.count else
+		//Compatibilidade: pede a troca pela chave da posicao; e aplicada no
+		//inicio do proximo quadro (ou agora, se o motor ainda nao anda)
+		guard let key = scenes.key(at: levelIndex) else { return }
+		scenes.switchTo(key)
+		if !isRunning
 		{
-			return
+			scenes.applyPending()
 		}
-
-		currentLevel?.free()
-		camera.reset()
-		currentLevel = vetLevels[levelIndex]
-		currentLevel?.initScene()
-
-		SGTimeManager.restart()
-		loop.reset()
-		touchScreen.reset()
 	}
 
 	/***********************************************************
@@ -133,11 +134,20 @@ public final class SGEngine
 	************************************************************/
 	public func start(at index: Int = 0)
 	{
-		if currentLevel == nil && !vetLevels.isEmpty
+		if currentLevel == nil, !scenes.hasPending, let key = scenes.key(at: index)
 		{
-			setCurrentLevel(index)
+			start(with: key)
+			return
 		}
 
+		isRunning = true
+		statsWindowStart = clock.now()
+	}
+
+	public func start(with key: SGSceneKey)
+	{
+		scenes.switchTo(key)
+		scenes.applyPending()
 		isRunning = true
 		statsWindowStart = clock.now()
 	}
@@ -172,7 +182,10 @@ public final class SGEngine
 		}
 		SGTimeManager.beginFrame()
 
-		let levelAtStart = currentLevel
+		//A troca pedida no quadro anterior (e ja pre-carregada) acontece aqui,
+		//entre dois quadros: a cena nova nasce no inicio de um passo
+		scenes.applyPending()
+
 		var firstStep = true
 		let steps = loop.advance(delta)
 		{
@@ -181,9 +194,9 @@ public final class SGEngine
 			return keepGoing
 		}
 
-		//Desenha so se a logica andou e a cena e a mesma do inicio do quadro:
-		//uma cena recem-trocada so aparece no proximo quadro, ja montada
-		if steps > 0 && currentLevel != nil && currentLevel === levelAtStart
+		//Interpolando, todo quadro da tela desenha (a fracao de passo acumulada
+		//move os nos entre dois passos); senao, so quando a logica andou
+		if currentLevel != nil && (steps > 0 || (interpolatesFrames && loop.accumulator > 0))
 		{
 			render()
 		}
@@ -206,6 +219,7 @@ public final class SGEngine
 		}
 
 		SGTimeManager.beginStep(loop.fixedDeltaTime)
+		camera.recordStep()
 
 		if firstOfFrame
 		{
@@ -216,16 +230,11 @@ public final class SGEngine
 			touchScreen.beginStep()
 		}
 
-		level.scheduler.update(SGTimeManager.getDeltaTime())
-		level.execute()
+		level.step(SGTimeManager.getDeltaTime())
 
-		//A logica da cena pode ter trocado o nivel corrente
-		if level !== currentLevel
-		{
-			return false
-		}
-
-		level.update()
+		//A cena pediu uma troca: os passos restantes do quadro sao dela ainda
+		//(a troca e aplicada no inicio do proximo quadro), mas um pedido sem
+		//pre-carga nao precisa esperar mais um quadro de logica
 		return true
 	}
 
@@ -240,12 +249,17 @@ public final class SGEngine
 	{
 		guard let level = currentLevel else { return }
 
-		renderer.interpolation = 1
+		renderer.interpolation = interpolatesFrames ? loop.alpha : 1
 		renderer.begin(viewport: viewport, clearColor: clearColor)
 		renderer.pushCamera(camera)
 		level.render(renderer)
 		renderer.pop()
 		level.renderHud(renderer)
+
+		if scenes.isLoading
+		{
+			renderLoadingBar(renderer)
+		}
 
 		if showStats
 		{
@@ -253,6 +267,17 @@ public final class SGEngine
 		}
 
 		renderer.end()
+	}
+
+	//A barra de carregamento da proxima cena, na base da zona segura
+	private func renderLoadingBar(_ renderer: SGRenderer)
+	{
+		let safe = viewport.safeRect
+		let width = Double(safe.width) * 0.6
+		let x = Double(safe.midX) - width / 2
+		let y = Double(safe.maxY) - 40
+		renderer.drawRect(CGRect(x: x, y: y, width: width, height: 16), .fill(SGColor(red: 0, green: 0, blue: 0, alpha: 0.6)))
+		renderer.drawRect(CGRect(x: x + 2, y: y + 2, width: (width - 4) * scenes.loadProgress, height: 12), .fill(.white))
 	}
 
 	/***********************************************************
@@ -286,6 +311,7 @@ public final class SGEngine
 		guard !isPaused else { return }
 		isPaused = true
 		SGSoundManager.pauseAll()
+		scenes.pauseCurrent()
 	}
 
 	public func resume()
@@ -295,6 +321,7 @@ public final class SGEngine
 		SGSoundManager.resumeAll()
 		loop.reset()
 		touchScreen.reset()
+		scenes.resumeCurrent()
 	}
 
 	public func finish()
@@ -315,9 +342,9 @@ public final class SGEngine
 	public func quit()
 	{
 		#if os(iOS)
-		if !vetLevels.isEmpty
+		if let first = scenes.key(at: 0)
 		{
-			setCurrentLevel(0)
+			scenes.switchTo(first)
 		}
 		#else
 		finish()

@@ -1,10 +1,22 @@
 begin(visible=[0 0 1920 1080] clear=#FF00FF00) @identity
 pushCamera(position=(960, 540) zoom=1 rotation=0 cull=[0 0 1920 1080]) @identity
-  image(gametitle.png src=[0 0 761 193] at=(960, 150) anchor=(0.5, 0.5) scale=(1.4, 1.4)) @identity
-  image(btn_play.png src=[0 0 615 135] at=(960, 400) anchor=(0.5, 0.5) scale=(0.9, 0.9)) @identity
-  image(btn_controls.png src=[0 0 615 135] at=(960, 560) anchor=(0.5, 0.5) scale=(0.9, 0.9)) @identity
-  image(btn_credits.png src=[0 0 615 135] at=(960, 720) anchor=(0.5, 0.5) scale=(0.9, 0.9)) @identity
-  image(btn_exit.png src=[0 0 615 135] at=(960, 880) anchor=(0.5, 0.5) scale=(0.9, 0.9)) @identity
-  image(mira.png src=[0 0 30 30] at=(0, 0) anchor=(0.5, 0.5)) @identity
+  pushTransform(translation=(960, 150) rotation=0 scale=(1.4, 1.4) cull=[-685.714 -107.143 685.714 664.286]) @[1.4 0 0 1.4 960 150]
+    image(gametitle.png src=[0 0 761 193] at=(0, 0) anchor=(0.5, 0.5)) @[1.4 0 0 1.4 960 150]
+  pop() @identity
+  pushTransform(translation=(960, 400) rotation=0 scale=(0.9, 0.9) cull=[-1066.667 -444.444 1066.667 755.556]) @[0.9 0 0 0.9 960 400]
+    image(btn_play.png src=[0 0 615 135] at=(0, 0) anchor=(0.5, 0.5)) @[0.9 0 0 0.9 960 400]
+  pop() @identity
+  pushTransform(translation=(960, 560) rotation=0 scale=(0.9, 0.9) cull=[-1066.667 -622.222 1066.667 577.778]) @[0.9 0 0 0.9 960 560]
+    image(btn_controls.png src=[0 0 615 135] at=(0, 0) anchor=(0.5, 0.5)) @[0.9 0 0 0.9 960 560]
+  pop() @identity
+  pushTransform(translation=(960, 720) rotation=0 scale=(0.9, 0.9) cull=[-1066.667 -800 1066.667 400]) @[0.9 0 0 0.9 960 720]
+    image(btn_credits.png src=[0 0 615 135] at=(0, 0) anchor=(0.5, 0.5)) @[0.9 0 0 0.9 960 720]
+  pop() @identity
+  pushTransform(translation=(960, 880) rotation=0 scale=(0.9, 0.9) cull=[-1066.667 -977.778 1066.667 222.222]) @[0.9 0 0 0.9 960 880]
+    image(btn_exit.png src=[0 0 615 135] at=(0, 0) anchor=(0.5, 0.5)) @[0.9 0 0 0.9 960 880]
+  pop() @identity
+  pushTransform(translation=(0, 0) rotation=0 scale=(1, 1) cull=[0 0 1920 1080]) @identity
+    image(mira.png src=[0 0 30 30] at=(0, 0) anchor=(0.5, 0.5)) @identity
+  pop() @identity
 pop() @identity
 end() @identity

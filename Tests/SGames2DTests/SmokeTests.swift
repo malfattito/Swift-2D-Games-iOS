@@ -25,8 +25,11 @@ final class SmokeTests: XCTestCase
 		for cena in [Cena.abertura, .menu, .game, .creditos, .controles, .iso, .topdown]
 		{
 			engine.setCurrentLevel(cena.rawValue)
+			awaitLoading(engine)   //a cena do jogo pre-carrega as imagens
+			engine.stepOnce()
+			XCTAssertTrue(engine.scenes.currentKey == cena.key, "cena \(cena) nao entrou")
 
-			for _ in 0 ..< 5
+			for _ in 0 ..< 4
 			{
 				engine.stepOnce()
 			}
@@ -61,8 +64,12 @@ final class SmokeTests: XCTestCase
 		let botao = menu.vetSprites[1]
 
 		engine.touchScreen.onTap(botao.position.x, botao.position.y)
-		engine.stepOnce()   //execute() do menu troca para CenaGame
+		engine.stepOnce()   //execute() do menu pede CenaGame; o menu termina o quadro
+		XCTAssertTrue(engine.currentLevel is CenaMenu)
+		XCTAssertTrue(engine.scenes.hasPending)
 
+		awaitLoading(engine)   //as imagens do jogo decodificam fora da thread
+		engine.stepOnce()      //no inicio deste quadro a troca acontece
 		XCTAssertTrue(engine.currentLevel is CenaGame)
 
 		//Varios quadros do jogo depois, o back buffer continua valido

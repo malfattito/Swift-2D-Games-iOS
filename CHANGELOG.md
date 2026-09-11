@@ -3,6 +3,40 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.5.0 — Fase 4: cenas por chave, grafo de nós, animação e tween
+
+- `SGSceneKey` e `SGSceneManager` (`engine.scenes`): registro por instância
+  ou fábrica, `switchTo` enfileirado e aplicado no início do quadro seguinte,
+  `push`/`pop` com pausa da cena de baixo e câmera salva/restaurada,
+  `handleBack`, `switchCount`. Ciclo de vida em `SGLevel`: `preloadImages`,
+  `initScene`, `onEnter`, `onExit`, `onPause`, `onResume`, `onBack`.
+- Pré-carga assíncrona: as imagens da cena de destino são decodificadas fora
+  da thread principal enquanto a cena atual segue rodando; o motor desenha a
+  barra de carregamento (`scenes.isLoading`, `loadProgress`). `CenaGame`
+  declara suas imagens.
+- `SGNode`: transformação (posição, rotação, escala), `zIndex` estável,
+  filhos, `velocity` por segundo, `SGBehavior` anexável, `worldTransform`,
+  estado do passo anterior para **interpolação de render** e
+  `snapTransform()` (reaparecer não desliza). `SGRectangleNode`,
+  `SGCircleNode`, `SGTextNode`. `SGLevel.root` desenhado após camadas e
+  sprites; `SGLevel.step` = agendador, tweens, lógica, sprites e nós.
+- `SGSprite` é um `SGNode`: `position`/`zoom`/`angle` são a transformação;
+  ganha `anchor`, `opacity` e um `SGAnimationController` (`animation`) com
+  nomes, `play(restart:)`, `onComplete` e `isFinished`; a API por índice
+  continua.
+- Interpolação de render ligada por padrão (`engine.interpolatesFrames`): o
+  motor desenha a cada quadro da tela com `loop.alpha`, e as camadas de tiles
+  interpolam o scroll (`snapOffset` para teleporte). Com lógica a 30 Hz o
+  jogo passa a mover a 60 fps na tela.
+- `SGTween`, `SGEasing` (linear, quad, cubic, sine, back, bounce, elastic),
+  `SGTweenManager` por cena (`tweens.value`, `tweens.vector`, atraso,
+  inserção durante o callback).
+- `Cena.key`; `irParaCena` pede a troca ao gerenciador; `GameEntry` registra
+  por chave. `SGEngine.addLevel/setCurrentLevel/start(at:)` continuam
+  valendo pela ordem de registro.
+- `SceneTests` (gerenciador, pré-carga com run loop, pilha, nós, tweens,
+  animação); 64 testes no total.
+
 ## 1.4.0 — Fase 3: contrato de render, viewport e câmera
 
 - Protocolo `SGRenderer` (begin/end, pushCamera, pushTransform, pushAffine,

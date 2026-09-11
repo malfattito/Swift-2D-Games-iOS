@@ -205,9 +205,13 @@ public final class SGWindowManager
 	@discardableResult
 	public func savePNG(to url: URL) -> Bool
 	{
-		guard let image = currentImage(),
-		      let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
-		else
+		guard let image = currentImage() else { return false }
+		return SGWindowManager.writePNG(image, to: url)
+	}
+
+	public static func writePNG(_ image: CGImage, to url: URL) -> Bool
+	{
+		guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else
 		{
 			return false
 		}
