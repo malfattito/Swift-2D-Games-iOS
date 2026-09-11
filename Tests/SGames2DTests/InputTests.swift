@@ -203,14 +203,34 @@ final class InputTests: XCTestCase
 		group.update(map, snap([], pressed: [.buttonA]), 1.0 / 60.0)
 		XCTAssertEqual(ativados, [0])
 
-		//O ponteiro que MOVE sobre o segundo item foca; pressionar ativa
+		//O ponteiro que MOVE sobre o segundo item foca; pressionar so marca e
+		//SOLTAR sobre o mesmo item ativa (botao de toque)
 		var p = SGPointerState()
 		p.position = SGVector2D(10, 120)
 		group.update(map, snap([], pointer: p), 1.0 / 60.0)
 		XCTAssertEqual(group.focusedIndex, 1)
 		p.justPressed = true
+		p.isDown = true
+		group.update(map, snap([], pointer: p), 1.0 / 60.0)
+		XCTAssertEqual(ativados, [0], "pressionar nao ativa")
+		p.justPressed = false
+		p.isDown = false
+		p.justReleased = true
+		group.update(map, snap([], pointer: p), 1.0 / 60.0)
+		XCTAssertEqual(ativados, [0, 1], "soltar sobre o item ativa")
+
+		//Pressionar num item e soltar noutro nao ativa nenhum
+		p = SGPointerState()
+		p.position = SGVector2D(10, 220)
+		p.isDown = true
+		p.justPressed = true
+		group.update(map, snap([], pointer: p), 1.0 / 60.0)
+		p = SGPointerState()
+		p.position = SGVector2D(10, 20)
+		p.justReleased = true
 		group.update(map, snap([], pointer: p), 1.0 / 60.0)
 		XCTAssertEqual(ativados, [0, 1])
+		XCTAssertEqual(group.focusedIndex, 0, "o foco seguiu o dedo mesmo assim")
 	}
 
 	// ---- inclinacao e sacudida ---------------------------------------------------------

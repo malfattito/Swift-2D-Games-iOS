@@ -30,6 +30,12 @@ final class CenaMenu: SGLevel
 	//o toque continua valendo; o item focado e o destacado
 	private let foco = SGFocusGroup()
 
+	//O MAPA DO MENU NAO TEM A INCLINACAO: o mapa do motor liga o acelerometro
+	//a moveUp/moveDown (bindTilt, para os jogos), e isso faria o seletor
+	//passear sozinho conforme o aparelho pende. Direcional, stick, teclado e
+	//botoes continuam valendo pelo mapa padrao
+	private let mapaDoMenu = SGInputMap.standard()
+
 	//LAYOUT: TITULO NO TOPO; ITENS EM LINHAS DE 84 A PARTIR DE y=330
 	private let tituloY = 120.0
 	private let primeiroItemY = 330.0
@@ -136,7 +142,7 @@ final class CenaMenu: SGLevel
 
 		//DIRECIONAL/STICK MOVEM O FOCO, "confirmar" ATIVA; O DEDO QUE PASSA
 		//SOBRE UM ITEM TAMBEM O FOCA (e o pressionar sobre ele ativa)
-		foco.update(actions, input, SGTimeManager.getDeltaTime())
+		foco.update(mapaDoMenu, input, SGTimeManager.getDeltaTime())
 
 		//UM TOQUE CURTO SELECIONA O ITEM SOB ELE
 		if touch.tapped(), let index = itens.firstIndex(where: { $0.contains(touch.getTapPosition()) })

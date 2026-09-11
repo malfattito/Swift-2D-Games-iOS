@@ -11,8 +11,10 @@ final class CenaGame: SGLevel
 {
 	//DECLARA OS OBJETOS VISUAIS DA CENA
 	private var aviao: SGSprite?
-	private var botaoSair: SGSprite?
 	private var layer: SGTileLayer?
+
+	//O BOTAO DE VOLTAR AO MENU, NO TOPO DA ZONA SEGURA (comum as modalidades)
+	private let botaoVoltar = BotaoVoltar()
 
 	//COLISAO TIRO x INIMIGO POR GRADE UNIFORME (broad phase) EM VEZ DE TODOS
 	//CONTRA TODOS; A GRADE E REMONTADA A CADA PASSO SEM ALOCAR
@@ -42,7 +44,6 @@ final class CenaGame: SGLevel
 	private let largura = 960.0
 	private let altura = 540.0
 	private let zoomCamera = 2.0
-	private let zoomBotaoSair = 0.45
 	private let corpoHud = 48.0
 	private let amarelo = SGColor.yellow
 
@@ -130,16 +131,6 @@ final class CenaGame: SGLevel
 		faiscas.clear()
 		root.add(faiscas)
 
-		//BOTAO DE ENCERRAR NO CANTO SUPERIOR ESQUERDO DO HUD: DUAS ANIMACOES DE
-		//UM QUADRO (NORMAL E DESTACADO), COMO OS BOTOES DO MENU. E DESENHADO EM
-		//renderHud (em design, fora da camera), POR ISSO autoRender = false
-		let sair = createSprite(Resources.image("btn_exit"), 2, 1)
-		sair.addAnimation(1, true, 0)
-		sair.addAnimation(1, true, 1)
-		sair.zoom.setXY(zoomBotaoSair, zoomBotaoSair)
-		sair.autoRender = false
-		botaoSair = sair
-		posicionaBotaoSair()
 		posicionaControles()
 	}
 
@@ -150,15 +141,6 @@ final class CenaGame: SGLevel
 		guard let safe = viewport?.safeRect else { return }
 		stick.position = SGVector2D(Double(safe.minX) + 200, Double(safe.maxY) - 200)
 		botaoTiro.position = SGVector2D(Double(safe.maxX) - 180, Double(safe.maxY) - 180)
-	}
-
-	//O BOTAO ENCOSTA NO CANTO DA ZONA SEGURA (notch, indicador), COM MARGEM
-	private func posicionaBotaoSair()
-	{
-		guard let sair = botaoSair, let safe = viewport?.safeRect else { return }
-		let margem = margemHud()
-		sair.position.setXY(Double(safe.minX) + margem + Double(sair.frameWidth) * zoomBotaoSair / 2,
-		                    Double(safe.minY) + margem + Double(sair.frameHeight) * zoomBotaoSair / 2)
 	}
 
 	private func margemHud() -> Double { return 24 }
@@ -202,9 +184,9 @@ final class CenaGame: SGLevel
 		let hud = SGTextStyle(fontSize: corpoHud, color: amarelo, bold: true)
 
 		//A ZONA SEGURA PODE MUDAR (abrir/fechar o aparelho): REPOSICIONA
-		posicionaBotaoSair()
+		botaoVoltar.posiciona(viewport)
 		posicionaControles()
-		botaoSair?.render(renderer)
+		botaoVoltar.render(renderer)
 
 		//OS CONTROLES VIRTUAIS SO APARECEM SEM CONTROLE FISICO
 		if !(gameManager?.input.capabilities.hasGamepad ?? false)
@@ -213,10 +195,9 @@ final class CenaGame: SGLevel
 			botaoTiro.render(renderer)
 		}
 
-		//AS VIDAS FICAM A DIREITA DO BOTAO DE ENCERRAR, PARA NAO SOBREPOR
-		let depoisDoBotao = (botaoSair.map { $0.position.getX() + Double($0.frameWidth) * $0.zoom.getX() / 2 } ?? 0) + margem
+		//AS VIDAS ENCOSTAM NA BORDA ESQUERDA DA ZONA SEGURA
 		let linha = Double(safe.minY) + margem
-		renderer.drawText("VIDAS: \(totalVidas)", at: SGVector2D(depoisDoBotao, linha), style: hud)
+		renderer.drawText("VIDAS: \(totalVidas)", at: SGVector2D(Double(safe.minX) + margem, linha), style: hud)
 
 		//OS PONTOS FICAM ENCOSTADOS NA BORDA DIREITA DA ZONA SEGURA; O RECORDE
 		//LOGO ABAIXO, MENOR
@@ -236,12 +217,6 @@ final class CenaGame: SGLevel
 	}
 
 	private func testaGameOver() -> Bool { return gameOver }
-
-	//O PONTO CAI DENTRO DA CAIXA DO BOTAO DE ENCERRAR?
-	private func sobreBotaoSair(_ ponto: SGVector2D) -> Bool
-	{
-		return botaoSair?.contains(ponto) ?? false
-	}
 
 	private func testaJogadorAtingido()
 	{
@@ -512,15 +487,9 @@ final class CenaGame: SGLevel
 		stick.update(touch, engine.input)
 		botaoTiro.update(touch, engine.input)
 
-		//DESTACA O BOTAO DE ENCERRAR ENQUANTO O DEDO ESTA SOBRE ELE
-		let dedoNoBotao = touch.isTouching() && sobreBotaoSair(touch.getPosition())
-		botaoSair?.setCurrentAnimation(dedoNoBotao ? 1 : 0)
-
-		//SOMENTE O TOQUE SOBRE O BOTAO DE ENCERRAR (CANTO SUPERIOR ESQUERDO)
-		//OU A ACAO "voltar" (botao B, ESC) VOLTA AO MENU
-		let tocouBotaoSair = touch.tapped() && sobreBotaoSair(touch.getTapPosition())
-
-		if tocouBotaoSair
+		//SOMENTE O BOTAO DE VOLTAR (TOPO DA TELA) OU A ACAO "voltar" (botao B,
+		//ESC) VOLTAM AO MENU
+		if botaoVoltar.trata(engine, input)
 		{
 			click?.play()
 			voltaAoMenu()
@@ -565,8 +534,8 @@ final class CenaGame: SGLevel
 
 		//ATIRA PELA ACAO "fire" (botao virtual, botao A do controle, gatilho) OU
 		//TOCANDO A TELA FORA DOS CONTROLES (a cadencia e limitada pelo intervalo
-		//do tiro). O DEDO SOBRE O BOTAO DE ENCERRAR NAO ATIRA
-		let toqueLivre = touch.isTouching() && !sobreBotaoSair(touch.getPosition())
+		//do tiro). O DEDO SOBRE O BOTAO DE VOLTAR NAO ATIRA
+		let toqueLivre = touch.isTouching() && !botaoVoltar.contains(touch.getPosition())
 			&& !stick.isActive && !botaoTiro.contains(touch.getPosition())
 		if isDown(.fire) || toqueLivre
 		{

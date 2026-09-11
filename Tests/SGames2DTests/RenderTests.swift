@@ -233,7 +233,7 @@ final class RenderTests: XCTestCase
 		//fica dentro da transformacao do proprio botao
 		let texts = r.ofKind(.text)
 		XCTAssertEqual(texts.filter { $0.transform.isIdentity }.count, 4, "vidas, pontos, recorde e a dica")
-		XCTAssertEqual(texts.count, 5, "mais o rotulo FOGO")
+		XCTAssertEqual(texts.count, 6, "mais o rotulo FOGO e o MENU do botao de voltar")
 		XCTAssertGreaterThanOrEqual(r.ofKind(.circle).count, 4, "stick e botao virtuais no HUD")
 		XCTAssertEqual(r.ofKind(.pushCamera).count, 1)
 		XCTAssertTrue(r.ofKind(.image).contains { $0.textureId == "spr_airplane.png" })

@@ -20,6 +20,7 @@ final class CenaGato: SGLevel
 	private var chao: SGTileLayer?
 	private var agua: SGTileLayer?
 	private var ceu: SGTileLayer?
+	private let botaoVoltar = BotaoVoltar()
 	private var gato: Gato?
 	private var cachorros: [Cachorro] = []
 	private var hidrantes: [Hidrante] = []
@@ -317,8 +318,15 @@ final class CenaGato: SGLevel
 		let dt = SGTimeManager.getDeltaTime()
 		trataCalibracao()
 
+		//O BOTAO DE VOLTAR NO TOPO DA TELA; UM DEDO SOBRE ELE NAO PULA
+		if botaoVoltar.trata(engine, input)
+		{
+			irParaCena(.menu)
+			return
+		}
 		let ponteiro = input.pointer
-		let toque = ponteiro.justPressed || justPressed(.fire) || justPressed(.confirm)
+		let toqueNoJogo = ponteiro.justPressed && !botaoVoltar.contains(ponteiro.position)
+		let toque = toqueNoJogo || justPressed(.fire) || justPressed(.confirm)
 
 		if gameOver || nivelCompleto
 		{
@@ -477,6 +485,8 @@ final class CenaGato: SGLevel
 		super.renderHud(renderer)
 		guard let viewport = viewport else { return }
 		let safe = viewport.safeRect
+		botaoVoltar.posiciona(viewport)
+		botaoVoltar.render(renderer)
 
 		if let cabeca = cabeca
 		{

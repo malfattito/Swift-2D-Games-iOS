@@ -5,7 +5,8 @@
 *             delay and a repeat interval while held, confirm activates the
 *             focused item, and the pointer moves the focus only when it
 *             moves onto an item or presses it, so a resting finger does not
-*             steal the focus from the remote.
+*             steal the focus from the remote; releasing the pointer over the
+*             item it pressed activates it (a touch button).
 *Author: Silvano Malfatti
 ************************************************************************/
 
@@ -33,6 +34,7 @@ public final class SGFocusGroup
 	private var heldTime = 0.0
 	private var nextRepeat = 0.0
 	private var lastPointer = SGVector2D.zero
+	private var pressedIndex: Int?
 
 	public init(_ items: [SGFocusable] = [])
 	{
@@ -103,7 +105,10 @@ public final class SGFocusGroup
 			}
 		}
 
-		//O ponteiro so rouba o foco ao MOVER sobre um item ou ao pressionar
+		//O ponteiro so rouba o foco ao MOVER sobre um item ou ao pressionar.
+		//Pressionar marca o item; SOLTAR sobre o mesmo item ativa, como um
+		//botao de toque: da para deslizar o dedo antes de escolher, e um dedo
+		//que so pousa (ou sai do item) nao dispara nada
 		let pointer = snapshot.pointer
 		if pointer.position != lastPointer || pointer.justPressed
 		{
@@ -111,11 +116,18 @@ public final class SGFocusGroup
 			if let index = items.firstIndex(where: { $0.contains(pointer.position) })
 			{
 				focus(index)
-				if pointer.justPressed
-				{
-					activate()
-					return
-				}
+				if pointer.justPressed { pressedIndex = index }
+			}
+		}
+		if pointer.justReleased
+		{
+			let armed = pressedIndex
+			pressedIndex = nil
+			if let index = items.firstIndex(where: { $0.contains(pointer.position) }), index == armed
+			{
+				focus(index)
+				activate()
+				return
 			}
 		}
 

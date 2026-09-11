@@ -63,11 +63,86 @@ final class SampleTests: XCTestCase
 		guard let menu = engine.currentLevel as? CenaMenu else { return XCTFail("sem menu") }
 		let item = menu.itens[2]
 		XCTAssertFalse(item.focado)
-		//Um dedo parado sobre o item (sem soltar) foca e ativa
+		//Um dedo parado sobre o item (sem soltar) so foca; SOLTAR sobre ele ativa
 		engine.touchScreen.onTouchDown(item.position.x, item.position.y + 20)
 		engine.stepOnce()
 		XCTAssertTrue(item.focado)
-		XCTAssertTrue(engine.scenes.hasPending)
+		XCTAssertFalse(engine.scenes.hasPending, "pousar o dedo nao abre a cena")
+		engine.touchScreen.onTouchUp()
+		engine.stepOnce()
+		XCTAssertTrue(engine.scenes.hasPending, "soltar sobre o item abre a cena")
+	}
+
+	func testMenuNaoMoveOSeletorComAInclinacao()
+	{
+		let engine = makeEngine(.menu)
+		guard let menu = engine.currentLevel as? CenaMenu else { return XCTFail("sem menu") }
+		XCTAssertTrue(menu.itens[0].focado)
+		//O aparelho pende para a frente e para tras por um bom tempo: o foco
+		//fica onde estava e nenhuma cena e pedida
+		inclina(engine, x: 0, y: 0.9)
+		for _ in 0 ..< 40 { engine.stepOnce() }
+		inclina(engine, x: 0, y: -0.9)
+		for _ in 0 ..< 40 { engine.stepOnce() }
+		XCTAssertTrue(menu.itens[0].focado, "a inclinacao nao move o seletor do menu")
+		XCTAssertFalse(engine.scenes.hasPending)
+		//O direcional continua movendo
+		engine.input.setKey(.dpadDown, down: true)
+		engine.stepOnce()
+		XCTAssertTrue(menu.itens[1].focado)
+	}
+
+	func testMenuSoltarForaDoItemNaoAtiva()
+	{
+		let engine = makeEngine(.menu)
+		guard let menu = engine.currentLevel as? CenaMenu else { return XCTFail("sem menu") }
+		let item = menu.itens[1]
+		engine.touchScreen.onTouchDown(item.position.x, item.position.y + 20)
+		engine.stepOnce()
+		//O dedo desliza para fora de todos os itens e solta
+		engine.touchScreen.onTouchMoved(item.position.x, 1000)
+		engine.touchScreen.onTouchUp()
+		engine.stepOnce()
+		XCTAssertFalse(engine.scenes.hasPending)
+	}
+
+	// ---- botao de voltar ---------------------------------------------------
+
+	func testBotaoDeVoltarNoTopoVoltaAoMenuSemPular()
+	{
+		let engine = makeEngine(.gato)
+		guard let gato = engine.currentLevel as? CenaGato else { return XCTFail("sem cena do gato") }
+		let safe = engine.viewport.safeRect
+		let botao = SGVector2D(Double(safe.midX), Double(safe.minY) + 40)
+
+		//Pressionar e soltar sobre o botao: volta ao menu; o toque nao vira pulo
+		engine.touchScreen.onTouchDown(botao.x, botao.y)
+		engine.stepOnce()
+		XCTAssertFalse(engine.scenes.hasPending)
+		engine.touchScreen.onTouchUp()
+		engine.stepOnce()
+		XCTAssertTrue(engine.scenes.hasPending, "o botao de voltar pede o menu")
+		XCTAssertTrue(gato.gameOver == false)
+		awaitLoading(engine)
+		var passos = 0
+		while !(engine.currentLevel is CenaMenu) && passos < 60
+		{
+			engine.stepOnce()
+			passos += 1
+		}
+		XCTAssertTrue(engine.currentLevel is CenaMenu)
+	}
+
+	func testBotaoDeVoltarPorTapNasOutrasModalidades()
+	{
+		for cena in [Cena.iso, .topdown, .game]
+		{
+			let engine = makeEngine(cena)
+			let safe = engine.viewport.safeRect
+			engine.touchScreen.onTap(Double(safe.midX), Double(safe.minY) + 40)
+			engine.stepOnce()
+			XCTAssertTrue(engine.scenes.hasPending, "\(cena): o tap no botao de voltar pede o menu")
+		}
 	}
 
 	// ---- gato -------------------------------------------------------------

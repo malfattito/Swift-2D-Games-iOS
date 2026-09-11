@@ -29,6 +29,7 @@ final class CenaIso: SGLevel
 	private var personagem: Andarilho?
 	private var marcador: MarcadorDeAlvo?
 	private var buscador: SGGridPathfinder?
+	private let botaoVoltar = BotaoVoltar()
 
 	private(set) var celula = SGCell(0, 0)
 	private(set) var caminho: [SGCell] = []
@@ -176,6 +177,11 @@ final class CenaIso: SGLevel
 		guard let camada = camada, let personagem = personagem else { return }
 		let dt = SGTimeManager.getDeltaTime()
 		trataCalibracao()
+		if let engine = gameManager, botaoVoltar.trata(engine, input)
+		{
+			irParaCena(.menu)
+			return
+		}
 		trataAlvo()
 		marcador?.cell = alvo
 		marcador?.andavel = andavel(alvo.column, alvo.row)
@@ -188,8 +194,8 @@ final class CenaIso: SGLevel
 	{
 		guard let engine = gameManager, let camada = camada, let camera = camera else { return }
 
-		//UM TOQUE MANDA O PERSONAGEM ATE A CELULA TOCADA
-		if engine.touchScreen.tapped()
+		//UM TOQUE MANDA O PERSONAGEM ATE A CELULA TOCADA (fora do botao de voltar)
+		if engine.touchScreen.tapped(), !botaoVoltar.contains(engine.touchScreen.getTapPosition())
 		{
 			let mundo = camera.designToWorld(engine.touchScreen.getTapPosition())
 			if let escolhida = camada.pickCell(mundo - camada.position)
@@ -280,6 +286,8 @@ final class CenaIso: SGLevel
 		let visivel = viewport.visibleRect
 		renderer.drawRect(CGRect(x: visivel.minX, y: visivel.minY, width: visivel.width, height: safe.minY - visivel.minY + 40),
 		                  SGPaint.fill(SGColor(argb: 0x88102030)))
+		botaoVoltar.posiciona(viewport)
+		botaoVoltar.render(renderer)
 		renderer.drawText("Cidade isometrica  -  \(dicaDeControle("toque numa celula para ir ate ela"))",
 		                  at: SGVector2D(Double(safe.minX), Double(safe.minY)), style: .caption)
 		let estado = caminho.isEmpty ? "parado" : "\(caminho.count) passos"

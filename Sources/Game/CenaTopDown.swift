@@ -27,6 +27,7 @@ final class CenaTopDown: SGLevel
 	private var cidade: SGTileLayer?
 	private var chao = SGTileMap(columns: 1, rows: 1)
 	private var carro: SGSprite?
+	private let botaoVoltar = BotaoVoltar()
 	private(set) var rumo = -Double.pi / 2
 	private(set) var velocidade = 0.0
 	private var partida = SGVector2D.zero
@@ -116,6 +117,11 @@ final class CenaTopDown: SGLevel
 	override func execute()
 	{
 		trataCalibracao()
+		if let engine = gameManager, botaoVoltar.trata(engine, input)
+		{
+			irParaCena(.menu)
+			return
+		}
 		dirige(SGTimeManager.getDeltaTime())
 		if let carro = carro
 		{
@@ -129,7 +135,8 @@ final class CenaTopDown: SGLevel
 
 		//O DEDO NA TELA ACELERA; SEM ELE, INCLINAR PARA A FRENTE ACELERA E PARA
 		//TRAS FREIA (depois da re). INCLINAR PARA OS LADOS VIRA
-		let dedo = engine.touchScreen.isTouching() || isDown(.fire)
+		//O DEDO SOBRE O BOTAO DE VOLTAR NAO ACELERA
+		let dedo = (engine.touchScreen.isTouching() && !botaoVoltar.contains(engine.touchScreen.getPosition())) || isDown(.fire)
 		let acelerador = dedo ? 1.0 : -actions.vertical(input)
 		let direcao = actions.horizontal(input)
 
@@ -214,6 +221,8 @@ final class CenaTopDown: SGLevel
 		super.renderHud(renderer)
 		guard let viewport = viewport else { return }
 		let safe = viewport.safeRect
+		botaoVoltar.posiciona(viewport)
+		botaoVoltar.render(renderer)
 		let kmh = Int((abs(velocidade) / CenaTopDown.velocidadeMaxima * 120).rounded())
 		renderer.drawText("Cidade Junior  -  \(dicaDeControle("segure o dedo para acelerar"))",
 		                  at: SGVector2D(Double(safe.minX), Double(safe.minY)), style: .caption)
