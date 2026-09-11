@@ -60,12 +60,18 @@ public final class SGAnimation
 	************************************************************/
 	public func getCurrentFrameIndex() -> Int
 	{
+		guard let last = frames.last else
+		{
+			//Animacao sem quadros: o sprite mostra o quadro 0 em vez de quebrar
+			return 0
+		}
+
 		if currentFrame >= 0 && currentFrame < frames.count
 		{
 			return frames[currentFrame]
 		}
 
-		return frames[frames.count - 1]
+		return last
 	}
 
 	/***********************************************************
@@ -107,6 +113,12 @@ public final class SGAnimation
 	public func update()
 	{
 		timer.update()
+
+		//Sem quadros nao ha o que avancar (e o % abaixo dividiria por zero)
+		if frames.isEmpty
+		{
+			return
+		}
 
 		//Avanca quantos quadros couberem no tempo decorrido: com um laco
 		//simples uma animacao mais rapida que a taxa de quadros ficaria lenta

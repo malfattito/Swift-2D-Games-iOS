@@ -43,7 +43,7 @@ public final class SGFont
 	*Parameters: SGEngine, String, Int, Int
 	*Return: none
 	************************************************************/
-	init(_ manager: SGEngine, _ family: String, _ style: Int, _ size: Int)
+	init(_ manager: SGEngine?, _ family: String, _ style: Int, _ size: Int)
 	{
 		gameManager = manager
 		font = SGFont.makeFont(family, style, size)

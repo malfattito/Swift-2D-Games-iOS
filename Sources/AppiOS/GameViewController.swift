@@ -14,11 +14,30 @@ final class GameViewController: UIViewController
 {
 	private var engine: SGEngine?
 	private var surface: SGSurfaceView?
+	private var lifecycleObservers: [NSObjectProtocol] = []
 
 	override func viewDidLoad()
 	{
 		super.viewDidLoad()
 		view.backgroundColor = .black
+
+		//SESSAO DE AUDIO: respeita o interruptor de silencio e trata ligacoes
+		SGAudioSession.configure()
+
+		//CICLO DE VIDA DO APP: em segundo plano o laco para (o iOS encerra apps
+		//que seguem desenhando suspensos), os sensores param e a musica pausa;
+		//ao voltar, tudo retoma. O motor faz a pausa entre dois quadros.
+		let center = NotificationCenter.default
+		lifecycleObservers = [
+			center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main)
+			{
+				[weak self] _ in self?.pausaJogo()
+			},
+			center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main)
+			{
+				[weak self] _ in self?.retomaJogo()
+			}
+		]
 
 		//SUPERFICIE DE RENDER + ENTRADA DE TOQUE (mesma view reconhece os gestos)
 		let surface = SGSurfaceView(frame: view.bounds)
@@ -62,8 +81,28 @@ final class GameViewController: UIViewController
 		engine.start(at: 0)
 	}
 
+	private func pausaJogo()
+	{
+		guard let engine = engine else { return }
+		engine.pause()
+		engine.accelerometer.stop()
+		engine.gyroscope.stop()
+	}
+
+	private func retomaJogo()
+	{
+		guard let engine = engine else { return }
+		engine.accelerometer.start()
+		engine.gyroscope.start()
+		engine.resume()
+	}
+
 	deinit
 	{
+		for observer in lifecycleObservers
+		{
+			NotificationCenter.default.removeObserver(observer)
+		}
 		engine?.accelerometer.stop()
 		engine?.gyroscope.stop()
 		engine?.finish()

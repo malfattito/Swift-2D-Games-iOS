@@ -54,6 +54,22 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   `SGAccelerometer`, `SGGyroscope` (CoreMotion; no-op fora do iOS).
 - `SGEngine` expõe `touchScreen`/`accelerometer`/`gyroscope`; o `GameViewController`
   cria e liga a superfície + a entrada **antes** de `start()`, e inicia os sensores.
+- **Ciclo de vida:** o `GameViewController` observa `willResignActive`/
+  `didBecomeActive` e chama `engine.pause()`/`resume()` (o laço para entre dois
+  quadros, o áudio pausa e retoma, os sensores param e voltam). A sessão de
+  áudio é configurada por `SGAudioSession.configure()` (categoria `.ambient`:
+  respeita o interruptor de silêncio; interrupções pausam e retomam o som).
+- **Uma só thread constrói cenas:** `start(at:)` só guarda o índice; a cena
+  inicial é montada por `run()` na thread do laço, como todas as trocas
+  seguintes. Os caches estáticos (`SGImageManager`, `SGSoundManager`,
+  `SGTimeManager`, fontes) só são tocados por essa thread; `SGSoundManager`
+  tem lock porque a interrupção de áudio chega pela thread principal.
+- **Asset ausente não derruba o app:** `SGImageManager.loadImageOrPlaceholder`
+  devolve um xadrez magenta/preto e loga o erro (`SGLog`, via `os.Logger`).
+  `Resources.image/sound` logam e devolvem um caminho inexistente. Só o
+  back buffer (`SGWindowManager.makeContext`) ainda usa `fatalError`.
+- `update()` devolve se desenhou; `run()` só chama `presentFrame()` nesse caso
+  (senão o `restoreGState` ficaria sem o `saveGState` do `clearBackBuffer`).
 
 ## Convenções (herdadas do desktop)
 - Tiles/sprites são **pré-invertidos** no fatiamento (o back buffer é y-down),
@@ -64,9 +80,9 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 
 ## Controles do jogo (design iOS)
 - Menu e telas auxiliares: **toque** (a mira segue o dedo; o toque seleciona/volta).
-- O botão `btn_exit` do menu encerra o **aplicativo** (`SGEngine.quit()`: para o
-  laço e, no iOS, os sensores e o processo — `finish()` sozinho só congelaria o
-  último quadro, já que o iOS não fecha o app ao fim do laço).
+- O botão `btn_exit` do menu chama `SGEngine.quit()`, que no iOS **volta à
+  abertura** (cena 0). Não use `exit(0)`: é motivo de rejeição na App Review e
+  não dá chance de salvar nada. No desktop `quit()` para o laço.
 - `CenaGame`: **acelerômetro** inclina para mover o avião; **tocar atira**; um
   toque reinicia no game over. Só o **botão de encerrar**
   (`btn_exit`, canto superior esquerdo) volta ao menu; o dedo sobre ele não atira,

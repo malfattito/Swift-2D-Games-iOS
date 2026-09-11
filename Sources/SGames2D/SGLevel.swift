@@ -103,9 +103,12 @@ open class SGLevel
 	public func createOrthoLayer(_ tileImage: URL, _ layerImage: URL, _ colors: [SGColorIndex],
 	                             _ blockSize: SGVector2D, _ autoRender: Bool) -> SGOrthoLayer
 	{
-		guard let manager = gameManager else
+		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
+		//desenha nada, mas a cena continua de pe. O log aponta o erro.
+		let manager = gameManager
+		if manager == nil
 		{
-			fatalError("SGLevel: cena sem gameManager ao criar camada")
+			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
 		}
 
 		let layer = SGOrthoLayer(manager, blockSize)
@@ -122,9 +125,12 @@ open class SGLevel
 	public func createIsoLayer(_ tileImage: URL, _ layerImage: URL, _ colors: [SGColorIndex],
 	                           _ blockSize: SGVector2D, _ autoRender: Bool) -> SGIsoLayer
 	{
-		guard let manager = gameManager else
+		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
+		//desenha nada, mas a cena continua de pe. O log aponta o erro.
+		let manager = gameManager
+		if manager == nil
 		{
-			fatalError("SGLevel: cena sem gameManager ao criar camada")
+			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
 		}
 
 		let layer = SGIsoLayer(manager, blockSize)
@@ -143,9 +149,12 @@ open class SGLevel
 	public func createTopDownLayer(_ tileImage: URL, _ layerImage: URL, _ colors: [SGColorIndex],
 	                               _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTopDownLayer
 	{
-		guard let manager = gameManager else
+		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
+		//desenha nada, mas a cena continua de pe. O log aponta o erro.
+		let manager = gameManager
+		if manager == nil
 		{
-			fatalError("SGLevel: cena sem gameManager ao criar camada")
+			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
 		}
 
 		let layer = SGTopDownLayer(manager, blockSize)
@@ -164,9 +173,12 @@ open class SGLevel
 	public func createTopDownLayer(_ tileImage: URL, _ layerSize: SGVector2D,
 	                               _ blockSize: SGVector2D, _ autoRender: Bool) -> SGTopDownLayer
 	{
-		guard let manager = gameManager else
+		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
+		//desenha nada, mas a cena continua de pe. O log aponta o erro.
+		let manager = gameManager
+		if manager == nil
 		{
-			fatalError("SGLevel: cena sem gameManager ao criar camada")
+			SGLog.error("SGLevel: cena sem gameManager ao criar camada; registre a cena com addLevel antes de initScene")
 		}
 
 		let layer = SGTopDownLayer(manager, blockSize)
@@ -203,9 +215,12 @@ open class SGLevel
 	@discardableResult
 	public func createFont(_ family: String, _ style: Int, _ size: Int) -> SGFont
 	{
-		guard let manager = gameManager else
+		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
+		//desenha nada, mas a cena continua de pe. O log aponta o erro.
+		let manager = gameManager
+		if manager == nil
 		{
-			fatalError("SGLevel: cena sem gameManager ao criar fonte")
+			SGLog.error("SGLevel: cena sem gameManager ao criar fonte; registre a cena com addLevel antes de initScene")
 		}
 
 		let text = SGFont(manager, family, style, size)
@@ -223,9 +238,12 @@ open class SGLevel
 	@discardableResult
 	public func createSprite(_ url: URL, _ lines: Int, _ columns: Int) -> SGSprite
 	{
-		guard let manager = gameManager else
+		//Sem motor (cena nao registrada por addLevel) o objeto nasce orfao: nao
+		//desenha nada, mas a cena continua de pe. O log aponta o erro.
+		let manager = gameManager
+		if manager == nil
 		{
-			fatalError("SGLevel: cena sem gameManager ao criar sprite")
+			SGLog.error("SGLevel: cena sem gameManager ao criar sprite; registre a cena com addLevel antes de initScene")
 		}
 
 		let sprite = SGSprite(manager, lines, columns)
@@ -242,7 +260,6 @@ open class SGLevel
 	************************************************************/
 	open func free()
 	{
-		for sprite in vetSprites { _ = sprite }
 		vetSprites.removeAll()
 
 		for layer in vetLayers { layer.free() }

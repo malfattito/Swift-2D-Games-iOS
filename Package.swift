@@ -17,6 +17,12 @@ let package = Package(
 			name: "Game",
 			dependencies: ["SGames2D"],
 			resources: [.copy("Resources/Images"), .copy("Resources/Sounds")]
+		),
+		//Testes do motor e das cenas, headless (back buffer sem superficie):
+		//`swift test` no macOS, sem simulador
+		.testTarget(
+			name: "SGames2DTests",
+			dependencies: ["SGames2D", "Game"]
 		)
 	]
 )

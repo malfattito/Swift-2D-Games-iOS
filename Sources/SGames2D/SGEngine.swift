@@ -27,6 +27,15 @@ public final class SGEngine
 	private var vetLevels: [SGLevel] = []
 	private var executing = true
 	private var thread: Thread?
+	//Indice da cena inicial, montada pela PROPRIA thread do laco em run(): toda
+	//construcao de cena (imagens, sons, caches estaticos) fica numa unica thread
+	private var startIndex = 0
+
+	//Pausa pedida pelo host (thread principal: app em segundo plano) e honrada
+	//pela thread do laco entre dois quadros
+	private let pauseLock = NSCondition()
+	private var pauseRequested = false
+	public private(set) var isPaused = false
 
 	//Medidor de tempo de quadro, ligado por SG_STATS=1 no ambiente (ou por
 	//showStats em tempo de execucao). Mede o trabalho por quadro para conferir
@@ -94,10 +103,10 @@ public final class SGEngine
 	************************************************************/
 	public func start(at index: Int = 0)
 	{
-		if !vetLevels.isEmpty
-		{
-			setCurrentLevel(index)
-		}
+		//A cena inicial e montada em run(), ja na thread do laco, para que os
+		//caches estaticos (imagens, sons, relogio, fontes) nunca sejam tocados
+		//pela thread principal e pela do laco ao mesmo tempo
+		startIndex = index
 
 		//A superficie (NSView/UIView) e criada e ligada pelo app antes do start;
 		//o motor so monta a cena e sobe o laco
@@ -117,18 +126,88 @@ public final class SGEngine
 	************************************************************/
 	private func run()
 	{
+		if !vetLevels.isEmpty
+		{
+			setCurrentLevel(startIndex)
+		}
+
 		SGTimeManager.restart()
 		statsWindowStart = DispatchTime.now().uptimeNanoseconds
 
 		while executing
 		{
+			waitWhilePaused()
+
+			if !executing
+			{
+				break
+			}
+
 			let frameStart = DispatchTime.now().uptimeNanoseconds
 
-			update()
-			windowManager?.presentFrame()
+			//So publica um quadro que foi de fato desenhado: quando a cena acabou
+			//de trocar (ou nao ha cena) o back buffer nao foi limpo nem desenhado,
+			//e apresentar faria um restoreGState sem o saveGState correspondente
+			if update()
+			{
+				windowManager?.presentFrame()
+			}
+
 			recordFrame(DispatchTime.now().uptimeNanoseconds &- frameStart)
-			pause(frameStart)
+			sleepRemainder(frameStart)
 		}
+	}
+
+	/***********************************************************
+	*Name: pause / resume
+	*Description: the host asks the loop to stop between two frames (the app
+	*             went to the background) and to go on later. Audio is paused
+	*             and resumed by the loop thread itself, so the sound managers
+	*             are still touched by a single thread. Pending touch edges are
+	*             dropped on resume so a tap made while paused does not fire.
+	*Parameters: none
+	*Return: none
+	************************************************************/
+	public func pause()
+	{
+		pauseLock.lock()
+		pauseRequested = true
+		pauseLock.unlock()
+	}
+
+	public func resume()
+	{
+		pauseLock.lock()
+		pauseRequested = false
+		pauseLock.broadcast()
+		pauseLock.unlock()
+	}
+
+	private func waitWhilePaused()
+	{
+		pauseLock.lock()
+
+		guard pauseRequested else
+		{
+			pauseLock.unlock()
+			return
+		}
+
+		isPaused = true
+		SGSoundManager.pauseAll()
+
+		while pauseRequested && executing
+		{
+			pauseLock.wait()
+		}
+
+		isPaused = false
+		pauseLock.unlock()
+
+		SGSoundManager.resumeAll()
+		//O tempo parado nao vira um salto nos temporizadores nem um toque antigo
+		SGTimeManager.restart()
+		touchScreen.reset()
 	}
 
 	/***********************************************************
@@ -137,7 +216,8 @@ public final class SGEngine
 	*Parameters: none
 	*Return: none
 	************************************************************/
-	private func update()
+	@discardableResult
+	private func update() -> Bool
 	{
 		//A SUPERFICIE MANDA O TAMANHO DELA (no iOS, a tela inteira). A TROCA DO
 		//BACK BUFFER ACONTECE AQUI, ENTRE DOIS QUADROS, NUNCA NO MEIO DE UM
@@ -148,7 +228,7 @@ public final class SGEngine
 
 		guard let level = currentLevel else
 		{
-			return
+			return false
 		}
 
 		level.execute()
@@ -157,7 +237,7 @@ public final class SGEngine
 		//so sera desenhado no proximo quadro.
 		if level !== currentLevel
 		{
-			return
+			return false
 		}
 
 		level.update()
@@ -169,6 +249,8 @@ public final class SGEngine
 		{
 			renderStats()
 		}
+
+		return true
 	}
 
 	/***********************************************************
@@ -239,17 +321,24 @@ public final class SGEngine
 	************************************************************/
 	public func stepOnce()
 	{
-		update()
-		windowManager?.presentFrame()
+		if currentLevel == nil && !vetLevels.isEmpty
+		{
+			setCurrentLevel(startIndex)
+		}
+
+		if update()
+		{
+			windowManager?.presentFrame()
+		}
 	}
 
 	/***********************************************************
-	*Name: pause
+	*Name: sleepRemainder
 	*Description: sleep the remainder of the frame budget
 	*Parameters: UInt64 (frame start, nanoseconds)
 	*Return: none
 	************************************************************/
-	private func pause(_ frameStart: UInt64)
+	private func sleepRemainder(_ frameStart: UInt64)
 	{
 		let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds &- frameStart) / 1_000_000.0
 		let remaining = FRAME_TIME - elapsedMs
@@ -265,31 +354,32 @@ public final class SGEngine
 	public func finish()
 	{
 		executing = false
+
+		//Acorda o laco se ele estiver parado numa pausa, para que termine
+		pauseLock.lock()
+		pauseLock.broadcast()
+		pauseLock.unlock()
 	}
 
 	/***********************************************************
 	*Name: quit
-	*Description: encerra o jogo pelo botao SAIR. No desktop basta parar o laco
-	*             (o processo termina junto); no iOS o app continua vivo com o
-	*             ultimo quadro congelado, entao o processo e encerrado de fato.
-	*             O iOS nao oferece um "fechar aplicativo" publico e a Apple
-	*             desencoraja botoes de sair, mas e o comportamento pedido pelo
-	*             menu. O pequeno atraso deixa o som do clique terminar.
+	*Description: o botao SAIR do menu. No desktop para o laco e o processo
+	*             termina junto. No iOS um app nao se encerra sozinho (exit()
+	*             e motivo de rejeicao na App Review e nao da chance de salvar
+	*             nada), entao voltar para a primeira cena registrada e o mais
+	*             perto de "fechar" que o jogo pode fazer.
 	*Parameters: none
 	*Return: none
 	************************************************************/
 	public func quit()
 	{
-		finish()
-
 		#if os(iOS)
-		accelerometer.stop()
-		gyroscope.stop()
-
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.3)
+		if !vetLevels.isEmpty
 		{
-			exit(0)
+			setCurrentLevel(0)
 		}
+		#else
+		finish()
 		#endif
 	}
 }

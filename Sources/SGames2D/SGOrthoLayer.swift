@@ -54,27 +54,18 @@ public final class SGOrthoLayer: SGLayer
 		let layerSizeX = Int(layerSize.getX())
 		let layerSizeY = Int(layerSize.getY())
 
-		var xBlock = 0
-		var yBlock = 0
-		var offsetX = offset.getX()
-		var offsetY = offset.getY()
+		//Comeca pelo primeiro bloco que toca a borda esquerda/superior da tela,
+		//seja o offset positivo ou negativo (com offset negativo grande o laco
+		//antigo comecava muito fora da tela e desenhava colunas invisiveis)
+		let startX = SGOrthoLayer.firstVisibleBlock(offset.getX(), blockW, layerSizeX)
+		let startY = SGOrthoLayer.firstVisibleBlock(offset.getY(), blockH, layerSizeY)
 
-		//Calcula o inicio da layer em x caso offset seja maior que zero
-		if offsetX > 0
-		{
-			let mult = Int(ceil(abs(offsetX) / blockW))
-			xBlock = (layerSizeX - (mult % layerSizeX)) == layerSizeX ? 0 : (layerSizeX - (mult % layerSizeX))
-			offsetX -= Double(mult) * blockW
-		}
+		var xBlock = startX.block
+		var yBlock = startY.block
+		var offsetX = startX.screen
+		var offsetY = startY.screen
 		let xPosition = offsetX
 		let xStart = xBlock
-
-		if offsetY > 0
-		{
-			let mult = Int(ceil(abs(offsetY) / blockH))
-			yBlock = (layerSizeY - (mult % layerSizeY)) == layerSizeY ? 0 : (layerSizeY - (mult % layerSizeY))
-			offsetY -= Double(mult) * blockH
-		}
 
 		let screenWidth = Double(window.getResolutionWidth())
 		let screenHeight = Double(window.getResolutionHeight())
@@ -88,7 +79,7 @@ public final class SGOrthoLayer: SGLayer
 			{
 				let blockIndex = xBlock + (yBlock * layerSizeX)
 
-				if let frame = vetBlocks[blockIndex]
+				if blockIndex < vetBlocks.count, let frame = vetBlocks[blockIndex]
 				{
 					drawBlock(frame, Int(offsetX), Int(offsetY), g)
 				}
@@ -100,5 +91,33 @@ public final class SGOrthoLayer: SGLayer
 			yBlock = (yBlock + 1) % layerSizeY
 			offsetY += blockH
 		}
+	}
+
+	/***********************************************************
+	*Name: firstVisibleBlock
+	*Description: for one axis, which block of the repeating map is the first
+	*             one to touch screen coordinate 0 and where it is drawn (in
+	*             (-block, 0]). Works for any sign of offset.
+	*Parameters: Double (offset), Double (block size), Int (blocks in the map)
+	*Return: (block index, screen position)
+	************************************************************/
+	static func firstVisibleBlock(_ offset: Double, _ block: Double, _ count: Int) -> (block: Int, screen: Double)
+	{
+		guard block > 0, count > 0 else { return (0, offset) }
+
+		let period = block * Double(count)
+
+		//Reduz o offset a um periodo do mapa, em (-period, 0]
+		var screen = offset.truncatingRemainder(dividingBy: period)
+		if screen > 0
+		{
+			screen -= period
+		}
+
+		//Pula os blocos inteiros que ficaram a esquerda/acima da tela
+		let skipped = Int((-screen / block).rounded(.down))
+		screen += Double(skipped) * block
+
+		return (skipped % count, screen)
 	}
 }

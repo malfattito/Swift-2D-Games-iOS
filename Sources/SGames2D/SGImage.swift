@@ -24,6 +24,14 @@ public final class SGImage
 	*Parameters: URL
 	*Return: SGImage?
 	************************************************************/
+	//Envelopa uma imagem ja pronta (o placeholder de asset ausente, por exemplo)
+	public init(cgImage: CGImage)
+	{
+		self.cgImage = cgImage
+		imageWidth = cgImage.width
+		imageHeight = cgImage.height
+	}
+
 	public init?(url: URL)
 	{
 		guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),

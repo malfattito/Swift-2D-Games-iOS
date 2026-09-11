@@ -36,7 +36,7 @@ open class SGLayer
 	*Parameters: SGEngine, SGVector2D
 	*Return: none
 	************************************************************/
-	public init(_ manager: SGEngine, _ blockSize: SGVector2D)
+	public init(_ manager: SGEngine?, _ blockSize: SGVector2D)
 	{
 		self.blockSize = blockSize
 		gameManager = manager
@@ -115,15 +115,15 @@ open class SGLayer
 	************************************************************/
 	public func setTileImage(_ url: URL)
 	{
-		guard let tile = SGImageManager.loadImage(url) else
+		guard blockSize.x > 0, blockSize.y > 0 else
 		{
-			fatalError("SGLayer: nao foi possivel carregar a imagem de tiles \(url)")
+			SGLog.error("SGLayer: o tamanho do bloco deve ser maior que zero (\(blockSize.x)x\(blockSize.y))")
+			return
 		}
 
-		if blockSize.x <= 0 || blockSize.y <= 0
-		{
-			fatalError("SGLayer: o tamanho do bloco deve ser maior que zero")
-		}
+		//Tileset ausente vira um xadrez magenta de 4x4 blocos (16 quadros), para
+		//o mapa continuar desenhando algo visivel em vez de derrubar o jogo
+		let tile = SGImageManager.loadImageOrPlaceholder(url, width: 4 * Int(blockSize.x), height: 4 * Int(blockSize.y))
 
 		tileColumns = tile.imageWidth / Int(blockSize.x)
 		sliceTiles(tile)
@@ -267,12 +267,17 @@ open class SGLayer
 		      let pixels = indexImage.readRGBA()
 		else
 		{
-			fatalError("SGLayer: nao foi possivel carregar o mapa de cores \(url)")
+			//Mapa ausente: uma grade 8x8 toda com o quadro 0, para a camada
+			//existir e o problema ficar visivel na tela e no log
+			SGLog.error("SGLayer: nao foi possivel carregar o mapa de cores \(url.path); usando mapa 8x8 do quadro 0")
+			createEmptyMap(SGVector2D(8, 8))
+			vetBlocks = [Int?](repeating: 0, count: vetBlocks.count)
+			return
 		}
 
 		if vetColorIndex.isEmpty
 		{
-			fatalError("SGLayer: chame setColorIndex() antes de createLayer()")
+			SGLog.error("SGLayer: chame setColorIndex() antes de createLayer(); o mapa \(url.lastPathComponent) ficara vazio")
 		}
 
 		let imageWidth = indexImage.imageWidth

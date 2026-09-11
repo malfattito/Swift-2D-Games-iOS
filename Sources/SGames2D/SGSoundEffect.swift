@@ -21,6 +21,7 @@ public final class SGSoundEffect
 	private var players: [AVAudioPlayer] = []
 	private var nextVoice = 0
 	private var volume: Float = 1.0
+	private var pausedBySystem: [AVAudioPlayer] = []
 
 	/***********************************************************
 	*Name: SGSoundEffect
@@ -113,5 +114,23 @@ public final class SGSoundEffect
 			player.stop()
 			player.currentTime = 0
 		}
+		pausedBySystem.removeAll()
+	}
+
+	//Pausa/retoma pelo motor (segundo plano, interrupcao). Importa para os
+	//efeitos em loop (motor do aviao); um tiro curto simplesmente recomeca.
+	func pauseIfPlaying()
+	{
+		pausedBySystem = players.filter { $0.isPlaying }
+		for player in pausedBySystem { player.pause() }
+	}
+
+	func resumeIfPaused(_ play: Bool = true)
+	{
+		if play
+		{
+			for player in pausedBySystem { player.play() }
+		}
+		pausedBySystem.removeAll()
 	}
 }

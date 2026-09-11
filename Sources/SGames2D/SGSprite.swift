@@ -44,7 +44,7 @@ public final class SGSprite
 	*Parameters: SGEngine, Int, Int
 	*Return: None
 	************************************************************/
-	public init(_ manager: SGEngine, _ lines: Int, _ columns: Int)
+	public init(_ manager: SGEngine?, _ lines: Int, _ columns: Int)
 	{
 		countLines = lines
 		countColumns = columns
@@ -60,15 +60,15 @@ public final class SGSprite
 	************************************************************/
 	public func setSpriteImage(_ url: URL)
 	{
-		guard let image = SGImageManager.loadImage(url) else
+		guard countLines > 0, countColumns > 0 else
 		{
-			fatalError("SGSprite: nao foi possivel carregar a imagem \(url)")
+			SGLog.error("SGSprite: numero de linhas e colunas deve ser maior que zero (\(countLines)x\(countColumns))")
+			return
 		}
 
-		if countLines <= 0 || countColumns <= 0
-		{
-			fatalError("SGSprite: numero de linhas e colunas deve ser maior que zero")
-		}
+		//Imagem ausente vira um xadrez magenta do tamanho de uma grade de
+		//quadros de 32 px: o erro aparece na tela e no log, e o jogo segue
+		let image = SGImageManager.loadImageOrPlaceholder(url, width: 32 * countColumns, height: 32 * countLines)
 
 		spriteImage = image
 		imageWidth = image.imageWidth
@@ -125,6 +125,12 @@ public final class SGSprite
 
 	private func addAnimation(_ fps: Int, _ repeatLoop: Bool, _ frames: [Int])
 	{
+		guard !frames.isEmpty else
+		{
+			SGLog.warning("SGSprite: animacao sem quadros ignorada")
+			return
+		}
+
 		let animation = SGAnimation(frames)
 		animation.setLoop(repeatLoop)
 		animation.setFPS(fps)
@@ -358,6 +364,23 @@ public final class SGSprite
 	*Parameters: SGSprite
 	*Return: Bool
 	************************************************************/
+	/***********************************************************
+	*Name: contains
+	*Description: is the point inside the sprite's box? Centre at position,
+	*             half extents from the frame size times the zoom. This is the
+	*             hit test the menu and the in-game exit button use for touch.
+	*Parameters: SGVector2D
+	*Return: Bool
+	************************************************************/
+	public func contains(_ point: SGVector2D) -> Bool
+	{
+		let halfWidth = abs(Double(frameWidth) * zoom.x) / 2.0
+		let halfHeight = abs(Double(frameHeight) * zoom.y) / 2.0
+
+		return abs(point.x - position.x) < halfWidth &&
+		       abs(point.y - position.y) < halfHeight
+	}
+
 	public func collide(_ sprite: SGSprite?) -> Bool
 	{
 		guard let sprite = sprite else

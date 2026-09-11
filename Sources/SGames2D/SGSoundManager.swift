@@ -12,6 +12,12 @@ public enum SGSoundManager
 	private static var soundEffects: [SGSoundEffect] = []
 	private static var musics: [SGMusic] = []
 
+	//As listas sao montadas pela thread do laco (troca de cena) e percorridas
+	//tambem pela thread principal (interrupcao da sessao de audio), dai o lock.
+	//pauseDepth deixa pauseAll/resumeAll aninharem: pausa do app + interrupcao.
+	private static let lock = NSLock()
+	private static var pauseDepth = 0
+
 	/***********************************************************
 	*Name: loadSoundEffect
 	*Description: load a sound effect or recycle its reference
@@ -26,6 +32,8 @@ public enum SGSoundManager
 			//Efeito mudo em vez de nil: a cena que chamar play() nao quebra
 			return SGSoundEffect(nil)
 		}
+
+		lock.lock(); defer { lock.unlock() }
 
 		for sound in soundEffects where sound.getSoundName() == url.path
 		{
@@ -51,6 +59,8 @@ public enum SGSoundManager
 			return SGSoundEffect(nil)
 		}
 
+		lock.lock(); defer { lock.unlock() }
+
 		for sound in soundEffects where sound.getSoundName() == url.path
 		{
 			return sound
@@ -75,6 +85,8 @@ public enum SGSoundManager
 			return nil
 		}
 
+		lock.lock(); defer { lock.unlock() }
+
 		for music in musics where music.getMusicName() == url.path
 		{
 			return music
@@ -91,10 +103,45 @@ public enum SGSoundManager
 
 	public static func free()
 	{
+		lock.lock(); defer { lock.unlock() }
+
 		for music in musics { music.stop() }
 		musics.removeAll()
 
 		for sound in soundEffects { sound.stop() }
 		soundEffects.removeAll()
+	}
+
+	/***********************************************************
+	*Name: pauseAll / resumeAll
+	*Description: silence everything that is playing (app to the background,
+	*             phone call) and bring back exactly what was playing. Nested:
+	*             two pauses need two resumes, so a call that arrives while the
+	*             app is already in the background does not restart the music
+	*             before the app is back.
+	*Parameters: none
+	*Return: none
+	************************************************************/
+	public static func pauseAll()
+	{
+		lock.lock(); defer { lock.unlock() }
+
+		pauseDepth += 1
+		if pauseDepth > 1 { return }
+
+		for music in musics { music.pauseIfPlaying() }
+		for sound in soundEffects { sound.pauseIfPlaying() }
+	}
+
+	public static func resumeAll(resumePlayback: Bool = true)
+	{
+		lock.lock(); defer { lock.unlock() }
+
+		guard pauseDepth > 0 else { return }
+		pauseDepth -= 1
+		if pauseDepth > 0 { return }
+
+		for music in musics { music.resumeIfPaused(resumePlayback) }
+		for sound in soundEffects { sound.resumeIfPaused(resumePlayback) }
 	}
 }

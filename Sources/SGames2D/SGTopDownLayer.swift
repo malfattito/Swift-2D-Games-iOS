@@ -33,6 +33,9 @@ public final class SGTopDownLayer: SGLayer
 	private var wallByRoof: [Int: Int] = [:]
 	private var perspective = 0.12
 	private var cameraCenter: SGVector2D?
+	//Um sprite que a camera segue. SGVector2D e struct, entao setCameraCenter
+	//guarda uma COPIA congelada da posicao; para seguir um ator use isto.
+	private weak var cameraTarget: SGSprite?
 
 	//Atores no chao, desenhados intercalados com os predios pela profundidade
 	private var actors: [SGSprite]?
@@ -56,6 +59,7 @@ public final class SGTopDownLayer: SGLayer
 	public func setPerspective(_ perspective: Double) { self.perspective = perspective }
 	public func getPerspective() -> Double { return perspective }
 	public func setCameraCenter(_ center: SGVector2D?) { cameraCenter = center }
+	public func setCameraTarget(_ target: SGSprite?) { cameraTarget = target }
 	public func setActors(_ actors: [SGSprite]?) { self.actors = actors }
 
 	/***********************************************************
@@ -94,7 +98,9 @@ public final class SGTopDownLayer: SGLayer
 		      let pixels = heightImage.readRGBA()
 		else
 		{
-			fatalError("SGTopDownLayer: nao foi possivel carregar o mapa de alturas \(url)")
+			//Sem mapa de alturas a cidade fica plana, mas continua desenhando
+			SGLog.error("SGTopDownLayer: nao foi possivel carregar o mapa de alturas \(url.path); a camada fica sem predios")
+			return
 		}
 
 		let imageWidth = heightImage.imageWidth
@@ -102,8 +108,9 @@ public final class SGTopDownLayer: SGLayer
 
 		if imageWidth != Int(layerSize.getX()) || imageHeight != Int(layerSize.getY())
 		{
-			fatalError("SGTopDownLayer: o mapa de alturas e \(imageWidth)x\(imageHeight) e o do chao e " +
-			           "\(Int(layerSize.getX()))x\(Int(layerSize.getY())). Os dois precisam ter o mesmo tamanho.")
+			SGLog.error("SGTopDownLayer: o mapa de alturas e \(imageWidth)x\(imageHeight) e o do chao e " +
+			            "\(Int(layerSize.getX()))x\(Int(layerSize.getY())). Os dois precisam ter o mesmo tamanho; alturas ignoradas.")
+			return
 		}
 
 		var colorTable: [Int: Int] = [:]
@@ -179,12 +186,14 @@ public final class SGTopDownLayer: SGLayer
 
 	private func getCameraX() -> Double
 	{
-		return cameraCenter?.getX() ?? Double(gameManager?.windowManager?.getResolutionWidth() ?? 0) / 2.0
+		return cameraTarget?.position.x ?? cameraCenter?.getX()
+			?? Double(gameManager?.windowManager?.getResolutionWidth() ?? 0) / 2.0
 	}
 
 	private func getCameraY() -> Double
 	{
-		return cameraCenter?.getY() ?? Double(gameManager?.windowManager?.getResolutionHeight() ?? 0) / 2.0
+		return cameraTarget?.position.y ?? cameraCenter?.getY()
+			?? Double(gameManager?.windowManager?.getResolutionHeight() ?? 0) / 2.0
 	}
 
 	// ---- desenho ------------------------------------------------------------

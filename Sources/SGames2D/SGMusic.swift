@@ -16,6 +16,7 @@ public final class SGMusic
 {
 	private let musicName: String
 	private let player: AVAudioPlayer?
+	private var pausedBySystem = false
 
 	private init(url: URL, player: AVAudioPlayer?)
 	{
@@ -63,4 +64,20 @@ public final class SGMusic
 	}
 
 	public func pause() { player?.pause() }
+
+	//Pausa/retoma pelo motor (segundo plano, interrupcao): so volta a tocar o
+	//que estava tocando quando pausou
+	func pauseIfPlaying()
+	{
+		guard let player = player, player.isPlaying else { return }
+		player.pause()
+		pausedBySystem = true
+	}
+
+	func resumeIfPaused(_ play: Bool = true)
+	{
+		guard pausedBySystem else { return }
+		pausedBySystem = false
+		if play { player?.play() }
+	}
 }

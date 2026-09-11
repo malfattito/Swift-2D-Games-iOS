@@ -85,23 +85,10 @@ final class CenaGame: SGLevel
 		jogador.position.setXY(largura / 2, altura - Double(jogador.frameHeight))
 		aviao = jogador
 
-		//CRIA A CAMADA DO JOGO
-		let vetCores: [SGColorIndex] = [
-			SGColorIndex(0, 0, 0, 0),
-			SGColorIndex(1, 255, 0, 0),
-			SGColorIndex(2, 0, 255, 0),
-			SGColorIndex(4, 0, 0, 255),
-			SGColorIndex(5, 255, 255, 0),
-			SGColorIndex(6, 0, 255, 255),
-			SGColorIndex(7, 255, 0, 255),
-			SGColorIndex(8, 255, 255, 255),
-			SGColorIndex(9, 175, 0, 0),
-			SGColorIndex(10, 0, 175, 0)
-		]
-
+		//CRIA A CAMADA DO JOGO (a paleta do mapa e compartilhada em Cenas.swift)
 		let camada = createOrthoLayer(Resources.image("spr_elements"),
 		                              Resources.image("lay_level", "bmp"),
-		                              vetCores, SGVector2D(32, 32), true)
+		                              coresDoMapa(), SGVector2D(32, 32), true)
 		camada.setSpeed(SGVector2D(0, 10))
 		layer = camada
 
@@ -173,17 +160,10 @@ final class CenaGame: SGLevel
 
 	private func testaGameOver() -> Bool { return gameOver }
 
-	//O PONTO CAI DENTRO DA CAIXA DO BOTAO DE ENCERRAR? (CENTRO EM position,
-	//MEIA-EXTENSAO PELO TAMANHO DO QUADRO VEZES O ZOOM)
+	//O PONTO CAI DENTRO DA CAIXA DO BOTAO DE ENCERRAR?
 	private func sobreBotaoSair(_ ponto: SGVector2D) -> Bool
 	{
-		guard let botao = botaoSair else { return false }
-
-		let halfW = abs(Double(botao.frameWidth) * botao.zoom.getX()) / 2.0
-		let halfH = abs(Double(botao.frameHeight) * botao.zoom.getY()) / 2.0
-
-		return abs(ponto.getX() - botao.position.getX()) < halfW &&
-		       abs(ponto.getY() - botao.position.getY()) < halfH
+		return botaoSair?.contains(ponto) ?? false
 	}
 
 	private func testaJogadorAtingido()
@@ -227,11 +207,12 @@ final class CenaGame: SGLevel
 
 	private func testaColisaoTiros()
 	{
-		for inimigo in vetInimigos
+		//So os visiveis entram no teste: inimigo abatido e tiro gasto ficam fora
+		for inimigo in vetInimigos where inimigo.visible
 		{
-			for tiro in vetTiros
+			for tiro in vetTiros where tiro.visible
 			{
-				if inimigo.visible && tiro.visible && tiro.collide(inimigo)
+				if tiro.collide(inimigo)
 				{
 					boom?.play()
 					pontosTemporarios += 50

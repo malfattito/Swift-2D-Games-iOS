@@ -26,7 +26,8 @@ public final class SGTouchScreen
 	//(lido pela cena), promovido em beginFrame
 	private var tapPending = 0
 	private var tapFrame = 0
-	private var tapPosition = SGVector2D()
+	private var tapPositionPending = SGVector2D()
+	private var tapPositionFrame = SGVector2D()
 
 	private var twoFingerPending = 0
 	private var twoFingerFrame = 0
@@ -52,6 +53,7 @@ public final class SGTouchScreen
 	{
 		lock.lock()
 		tapFrame = tapPending; tapPending = 0
+		tapPositionFrame = tapPositionPending
 		twoFingerFrame = twoFingerPending; twoFingerPending = 0
 		longPressFrame = longPressPending; longPressPending = 0
 		dragDeltaFrame = dragDeltaPending; dragDeltaPending = SGVector2D()
@@ -66,6 +68,7 @@ public final class SGTouchScreen
 		dragging = false
 		position = SGVector2D()
 		tapPending = 0; tapFrame = 0
+		tapPositionPending = SGVector2D(); tapPositionFrame = SGVector2D()
 		twoFingerPending = 0; twoFingerFrame = 0
 		longPressPending = 0; longPressFrame = 0
 		dragDeltaPending = SGVector2D(); dragDeltaFrame = SGVector2D()
@@ -96,7 +99,7 @@ public final class SGTouchScreen
 	public func getTapPosition() -> SGVector2D
 	{
 		lock.lock(); defer { lock.unlock() }
-		return tapPosition
+		return tapPositionFrame
 	}
 
 	public func twoFingerTapped() -> Bool
@@ -156,7 +159,9 @@ public final class SGTouchScreen
 
 	public func onTap(_ x: Double, _ y: Double)
 	{
-		lock.lock(); tapPending += 1; tapPosition.setXY(x, y); position.setXY(x, y); lock.unlock()
+		//A posicao do toque so chega a cena junto com o evento, em beginFrame:
+		//um toque novo no meio do quadro nao move o toque que a cena esta lendo
+		lock.lock(); tapPending += 1; tapPositionPending.setXY(x, y); position.setXY(x, y); lock.unlock()
 	}
 
 	public func onTwoFingerTap()

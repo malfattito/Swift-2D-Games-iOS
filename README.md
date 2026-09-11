@@ -15,6 +15,8 @@ Sources/
     SGTouchScreen.swift        Entrada de toque/gestos (portável, alimentada pelo host)
     SGAccelerometer.swift      Inclinação do aparelho (CoreMotion; no-op fora do iOS)
     SGGyroscope.swift          Velocidade angular (CoreMotion; no-op fora do iOS)
+    SGAudioSession.swift       Sessao de audio iOS/tvOS (silencioso, interrupcoes)
+    SGLog.swift                Log do motor (os.Logger + stderr)
     ...                        Render/lógica/áudio/assets (CoreGraphics, CoreText,
                                ImageIO, AVFoundation) — já portáveis
   Game/                Jogo compartilhado: cenas, Resources, registro de cenas
@@ -63,6 +65,7 @@ swift build
 ## Controles (iOS)
 
 - **Menu / seleção:** toque na tela (a mira segue o dedo, o toque seleciona).
+  O botão de sair volta à tela de abertura (um app iOS não se encerra sozinho).
 - **Jogo:** incline o aparelho para mover o avião; **toque na tela para atirar**.
   **Dois dedos** voltam ao menu; no game over, **um toque** reinicia.
 - **Demais telas (créditos, controles, iso, top-down):** um toque volta ao menu.

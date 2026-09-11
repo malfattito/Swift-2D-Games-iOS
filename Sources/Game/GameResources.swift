@@ -4,6 +4,7 @@
 //app. O SWIFT_PACKAGE e definido so pelo SwiftPM.
 
 import Foundation
+import SGames2D
 
 enum Resources
 {
@@ -20,7 +21,9 @@ enum Resources
 	{
 		guard let url = bundle.url(forResource: name, withExtension: ext, subdirectory: "Images") else
 		{
-			fatalError("Resources: imagem \(name).\(ext) nao encontrada no bundle")
+			//Devolve um caminho inexistente: o carregador loga e usa o placeholder
+			SGLog.error("Resources: imagem \(name).\(ext) nao encontrada no bundle")
+			return missing("Images", name, ext)
 		}
 		return url
 	}
@@ -29,8 +32,15 @@ enum Resources
 	{
 		guard let url = bundle.url(forResource: name, withExtension: ext, subdirectory: "Sounds") else
 		{
-			fatalError("Resources: som \(name).\(ext) nao encontrado no bundle")
+			//Devolve um caminho inexistente: o efeito nasce mudo em vez de quebrar
+			SGLog.error("Resources: som \(name).\(ext) nao encontrado no bundle")
+			return missing("Sounds", name, ext)
 		}
 		return url
+	}
+
+	private static func missing(_ folder: String, _ name: String, _ ext: String) -> URL
+	{
+		return URL(fileURLWithPath: "/dev/null/missing-asset/\(folder)/\(name).\(ext)")
 	}
 }

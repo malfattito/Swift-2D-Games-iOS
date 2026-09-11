@@ -95,7 +95,7 @@ final class CenaMenu: SGLevel
 			}
 
 			//SELECIONA NO TOQUE, PELA POSICAO DO TOQUE
-			if tocou && contem(botao, pontoToque)
+			if tocou && botao.contains(pontoToque)
 			{
 				click?.play()
 
@@ -110,13 +110,4 @@ final class CenaMenu: SGLevel
 		}
 	}
 
-	//O ponto cai dentro da caixa do botao? (centro em position, meia-extensao pelo
-	//tamanho do quadro vezes o zoom)
-	private func contem(_ botao: SGSprite, _ ponto: SGVector2D) -> Bool
-	{
-		let halfW = abs(Double(botao.frameWidth) * botao.zoom.getX()) / 2.0
-		let halfH = abs(Double(botao.frameHeight) * botao.zoom.getY()) / 2.0
-		return abs(ponto.getX() - botao.position.getX()) < halfW &&
-		       abs(ponto.getY() - botao.position.getY()) < halfH
-	}
 }
