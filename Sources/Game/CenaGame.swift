@@ -270,7 +270,7 @@ final class CenaGame: SGLevel
 
 	private func criaExplosao(_ posX: Int, _ posY: Int)
 	{
-		var referencia: SGSprite? = nil
+		var referencia: SGSprite?
 
 		for explosao in vetExplosoes where !explosao.visible
 		{
@@ -305,7 +305,7 @@ final class CenaGame: SGLevel
 		shot?.play()
 
 		//TENTA RECICLAR UM SPRITE DE TIRO
-		var referencia: SGSprite? = nil
+		var referencia: SGSprite?
 		for tiro in vetTiros where !tiro.visible
 		{
 			referencia = tiro
@@ -341,7 +341,7 @@ final class CenaGame: SGLevel
 		tempoNovoInimigo.restart()
 
 		//VERIFICA SE HA ALGUM SPRITE PARA REAPROVEITAR
-		var referencia: SGSprite? = nil
+		var referencia: SGSprite?
 		for inimigo in vetInimigos where !inimigo.visible
 		{
 			referencia = inimigo

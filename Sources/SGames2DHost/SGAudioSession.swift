@@ -10,6 +10,7 @@
 ************************************************************************/
 
 import Foundation
+import SGames2D
 #if os(iOS) || os(tvOS)
 import AVFoundation
 #endif

@@ -1,0 +1,30 @@
+# Estilo herdado do porte Java: tabs, chaves Allman (na linha seguinte),
+# cabecalhos /****/ por funcao e nomes curtos de matematica (x, y, g, fx).
+# As regras que brigam com isso ficam desligadas; o resto vale (--strict no CI).
+included:
+  - Sources
+  - Tests
+excluded:
+  - .build
+  - DerivedData
+
+disabled_rules:
+  - opening_brace            # chave na linha seguinte (Allman)
+  - statement_position       # else/catch na linha seguinte
+  - comment_spacing          # //COMENTARIO sem espaco, herdado do Java
+  - orphaned_doc_comment     # os blocos /****/ acima de cada funcao
+  - identifier_name          # x, y, g, fx, fw... sao nomes de geometria
+  - function_parameter_count # createOrthoLayer(tiles, mapa, cores, bloco, autoRender)
+  - type_body_length
+  - file_length
+  - function_body_length
+  - closure_parameter_position
+  - todo
+
+line_length:
+  warning: 140
+  error: 200
+  ignores_comments: true
+
+nesting:
+  type_level: 2

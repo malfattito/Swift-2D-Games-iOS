@@ -50,12 +50,12 @@ final class CenaTopDown: SGLevel
 
 		//QUARTEROES DOS DOIS LADOS, DEIXANDO A AVENIDA CENTRAL (colunas 11-13) LIVRE
 		let quarteiroes = [
-			Quarteirao(col: 2,  lin: 2,  larg: 3, comp: 3, andares: 4, telhado: TELHADO_VERDE),
-			Quarteirao(col: 7,  lin: 3,  larg: 3, comp: 3, andares: 6, telhado: TELHADO_LARANJA),
-			Quarteirao(col: 16, lin: 2,  larg: 3, comp: 4, andares: 8, telhado: TELHADO_ARDOSIA),
-			Quarteirao(col: 21, lin: 4,  larg: 2, comp: 3, andares: 5, telhado: TELHADO_VERDE),
-			Quarteirao(col: 3,  lin: 12, larg: 3, comp: 3, andares: 3, telhado: TELHADO_LARANJA),
-			Quarteirao(col: 8,  lin: 13, larg: 3, comp: 3, andares: 5, telhado: TELHADO_VERDE),
+			Quarteirao(col: 2, lin: 2, larg: 3, comp: 3, andares: 4, telhado: TELHADO_VERDE),
+			Quarteirao(col: 7, lin: 3, larg: 3, comp: 3, andares: 6, telhado: TELHADO_LARANJA),
+			Quarteirao(col: 16, lin: 2, larg: 3, comp: 4, andares: 8, telhado: TELHADO_ARDOSIA),
+			Quarteirao(col: 21, lin: 4, larg: 2, comp: 3, andares: 5, telhado: TELHADO_VERDE),
+			Quarteirao(col: 3, lin: 12, larg: 3, comp: 3, andares: 3, telhado: TELHADO_LARANJA),
+			Quarteirao(col: 8, lin: 13, larg: 3, comp: 3, andares: 5, telhado: TELHADO_VERDE),
 			Quarteirao(col: 16, lin: 12, larg: 3, comp: 4, andares: 7, telhado: TELHADO_ARDOSIA)
 		]
 

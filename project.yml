@@ -16,12 +16,21 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
-  # O motor, como biblioteca estatica: linka direto no app
+  # O motor (core portavel), como biblioteca estatica: linka direto no app
   SGames2D:
     type: library.static
     platform: iOS
     sources:
       - Sources/SGames2D
+
+  # O host Apple (UIView/CALayer/gestos, sessao de audio, CoreMotion)
+  SGames2DHost:
+    type: library.static
+    platform: iOS
+    sources:
+      - Sources/SGames2DHost
+    dependencies:
+      - target: SGames2D
 
   # O jogo, como aplicativo iOS. main.swift nao existe: a entrada e o
   # @main AppDelegate. As cenas (Sources/Game) e o app (Sources/AppiOS) compilam
@@ -42,6 +51,7 @@ targets:
         buildPhase: resources
     dependencies:
       - target: SGames2D
+      - target: SGames2DHost
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"

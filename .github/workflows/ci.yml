@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versoes
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Regra de dependencia (core sem UIKit/AppKit/CoreMotion/Metal)
+        run: tool/check_core_imports.sh
+
+      - name: Ferramentas
+        run: brew install xcodegen swiftlint
+
+      - name: SwiftLint
+        run: swiftlint lint --strict --quiet
+
+      - name: Build compartilhado (macOS host)
+        run: swift build
+
+      - name: Testes (headless)
+        run: swift test
+
+      - name: App iOS (simulador)
+        run: |
+          xcodegen generate
+          xcodebuild -project 2D-Games-Swift-iOS.xcodeproj -scheme Games2D \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -30

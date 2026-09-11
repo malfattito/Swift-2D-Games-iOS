@@ -1,17 +1,25 @@
 // swift-tools-version:5.8
 import PackageDescription
 
-// Motor SGames2D + modulo Game (cenas), ambos cross-platform. O pacote existe
-// para `swift build` compilar e verificar o codigo COMPARTILHADO no macOS host;
-// o APP iOS (UIKit) e construido pelo projeto XcodeGen (project.yml), pois o
-// SwiftPM nao produz um .app iOS. O host de render iOS (SGSurface+iOS.swift) e
-// guardado por #if os(iOS), entao no build macOS ele apenas nao entra.
+// Tres camadas, com a regra de dependencia guardada por tool/check_core_imports.sh:
+//   SGames2D      core portavel: Foundation, CoreGraphics, CoreText, ImageIO,
+//                 AVFoundation (players). NUNCA UIKit/AppKit/CoreMotion/Metal.
+//   SGames2DHost  host Apple: UIView + CALayer + gestos (iOS), sessao de audio,
+//                 driver de CoreMotion. Guardado por #if os(...), compila vazio
+//                 no macOS.
+//   Game          as cenas do jogo; so depende do core.
+// `swift build`/`swift test` verificam tudo no macOS host; o APP iOS (UIKit) e
+// gerado pelo XcodeGen (project.yml), pois o SwiftPM nao produz um .app iOS.
 let package = Package(
 	name: "2D-Games-Swift-iOS",
 	platforms: [.macOS(.v13), .iOS(.v15)],
 	targets: [
 		.target(
 			name: "SGames2D"
+		),
+		.target(
+			name: "SGames2DHost",
+			dependencies: ["SGames2D"]
 		),
 		.target(
 			name: "Game",
@@ -22,7 +30,7 @@ let package = Package(
 		//`swift test` no macOS, sem simulador
 		.testTarget(
 			name: "SGames2DTests",
-			dependencies: ["SGames2D", "Game"]
+			dependencies: ["SGames2D", "SGames2DHost", "Game"]
 		)
 	]
 )

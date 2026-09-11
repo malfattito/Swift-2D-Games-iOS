@@ -14,10 +14,15 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   ```
   O `.xcodeproj` é **gerado** pelo XcodeGen a partir do `project.yml` (está no
   `.gitignore`). Sempre rode `xcodegen generate` após mudar arquivos/estrutura.
-- **Código compartilhado (verificação rápida no macOS host):** `swift build`.
-  O `Package.swift` compila o motor + as cenas para o host macOS; o app UIKit
-  (`Sources/AppiOS`) só existe no alvo Xcode. Código iOS-específico fica sob
-  `#if os(iOS)` (ex.: `SGSurface+iOS.swift`), então o `swift build` o ignora.
+- **Código compartilhado (verificação rápida no macOS host):** `swift build` e
+  `swift test` (headless: monta as sete cenas e testa o núcleo; `SG_SMOKE_DIR=x`
+  salva um PNG por cena). O app UIKit (`Sources/AppiOS`) só existe no alvo Xcode.
+- **Antes de commitar:** `tool/check_core_imports.sh` (o core `Sources/SGames2D`
+  e o jogo `Sources/Game` não podem importar UIKit/AppKit/CoreMotion/Metal nem
+  usar `AVAudioSession`; isso vive em `Sources/SGames2DHost`) e
+  `swiftlint lint --strict`. O CI roda os dois mais build, testes e o app.
+- Se a pasta do repo for renomeada, apague `.build/` (o cache guarda caminhos
+  absolutos e o `swift build` falha com "PCH was compiled with module cache path").
 - **Rodar no simulador:** `xcrun simctl` (boot/install/launch). Neste ambiente o
   CoreSimulator costuma falhar ao subir (`launchd_sim may have crashed`) — é
   infra, não código. Para ver rodando, abra no Xcode e ⌘R.
@@ -26,9 +31,13 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 - `SGWindowManager.swift` — núcleo **portável**: back buffer (`CGBitmapContext`
   y-down), `drawString` (CoreText, fonte cacheada), `presentFrame`, `savePNG`.
   Publica o quadro pronto via o protocolo `SGRenderSurface`.
-- `SGSurface+iOS.swift` (`#if os(iOS)`) — `UIView` layer-hosting: mostra o quadro
-  em `CALayer` (escala na GPU, `magnificationFilter = .nearest`) e reconhece os
-  gestos (UIKit), alimentando a `SGTouchScreen`.
+- `Sources/SGames2DHost/` — o host Apple, módulo `SGames2DHost`:
+  `SGSurface+iOS.swift` (`UIView` layer-hosting: mostra o quadro em `CALayer` com
+  `magnificationFilter = .nearest` e reconhece os gestos UIKit, alimentando a
+  `SGTouchScreen`), `SGAudioSession.swift` e `SGMotionDriver.swift` (CoreMotion →
+  `engine.accelerometer`/`gyroscope`, que no core são só portadores de valor).
+  Regra: host → core, nunca o contrário (`tool/check_core_imports.sh`).
+  Veja `docs/ARCHITECTURE.md`.
 
 ## Sem resolução fixa no iOS: o back buffer é a tela
 - **Não existe resolução de jogo** (não há mais 800x600). O back buffer nasce do
@@ -51,7 +60,8 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   têm quadro 615x135 (largo e baixo), não 307x271.
 - Entrada iOS-nativa (sem mouse/teclado): `SGTouchScreen` (posição, dedo
   pressionado, toque curto, toque de 2 dedos, toque longo, arrasto, pinça),
-  `SGAccelerometer`, `SGGyroscope` (CoreMotion; no-op fora do iOS).
+  `SGAccelerometer`, `SGGyroscope` (valores escritos pelo `SGMotionDriver` do
+  host; sem driver leem zero).
 - `SGEngine` expõe `touchScreen`/`accelerometer`/`gyroscope`; o `GameViewController`
   cria e liga a superfície + a entrada **antes** de `start()`, e inicia os sensores.
 - **Ciclo de vida:** o `GameViewController` observa `willResignActive`/

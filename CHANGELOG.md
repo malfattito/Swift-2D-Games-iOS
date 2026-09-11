@@ -3,6 +3,26 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.2.0 — Fase 1: fundação de engenharia
+
+- Pacote em três camadas com regra de dependência: `SGames2D` (core portável),
+  `SGames2DHost` (`SGSurfaceView`, `SGAudioSession`, `SGMotionDriver`) e `Game`.
+  `SGAccelerometer`/`SGGyroscope` viram portadores de valor no core; o
+  CoreMotion sai para `SGMotionDriver` no host. `project.yml` ganha o alvo do
+  host; `GameViewController` importa `SGames2DHost`.
+- `tool/check_core_imports.sh`: falha se core ou jogo importarem UIKit,
+  AppKit, CoreMotion, Metal, GameController, SwiftUI, AVKit, WatchKit,
+  CoreHaptics, usarem `AVAudioSession` ou importarem o host.
+- `.github/workflows/ci.yml` (macOS): regra de dependência, SwiftLint estrito,
+  `swift build`, `swift test`, XcodeGen + build do app no simulador.
+- `.swiftlint.yml` com o estilo do porte (Allman, tabs, cabeçalhos Java);
+  11 achados reais corrigidos (vírgulas, `= nil` redundante).
+- `Tests/SGames2DTests/CoreTests`: `SGVector2D`, `SGTimer`, `SGAnimation`,
+  `SGLayer.wrap`, sensores; `SGTimeManager.setCurrentFrameTime` (interno)
+  fixa o dt nos testes. 15 testes no total.
+- `docs/ARCHITECTURE.md`: camadas, fluxo de um quadro, threads, ciclo de
+  vida, assets, testes.
+
 ## 1.1.0 — Fase 0: estabilização
 
 Correções no que estava no ar, sem mudança de arquitetura.

@@ -7,13 +7,15 @@
 //orientacao e travada em paisagem. Nao ha controles na tela: o menu e por toque
 //e o jogo por inclinacao.
 
-import UIKit
 import SGames2D
+import SGames2DHost
+import UIKit
 
 final class GameViewController: UIViewController
 {
 	private var engine: SGEngine?
 	private var surface: SGSurfaceView?
+	private var motion: SGMotionDriver?
 	private var lifecycleObservers: [NSObjectProtocol] = []
 
 	override func viewDidLoad()
@@ -72,9 +74,11 @@ final class GameViewController: UIViewController
 		}
 		engine.windowManager?.surface = surface
 
-		//SENSORES DE MOVIMENTO (o jogo usa o acelerometro para inclinar o aviao)
-		engine.accelerometer.start()
-		engine.gyroscope.start()
+		//SENSORES DE MOVIMENTO (o jogo usa o acelerometro para inclinar o aviao):
+		//o driver do host le o CoreMotion e escreve nos sensores do motor
+		let motion = SGMotionDriver(engine: engine)
+		motion.start()
+		self.motion = motion
 
 		self.engine = engine
 
@@ -83,18 +87,14 @@ final class GameViewController: UIViewController
 
 	private func pausaJogo()
 	{
-		guard let engine = engine else { return }
-		engine.pause()
-		engine.accelerometer.stop()
-		engine.gyroscope.stop()
+		engine?.pause()
+		motion?.stop()
 	}
 
 	private func retomaJogo()
 	{
-		guard let engine = engine else { return }
-		engine.accelerometer.start()
-		engine.gyroscope.start()
-		engine.resume()
+		motion?.start()
+		engine?.resume()
 	}
 
 	deinit
@@ -103,8 +103,7 @@ final class GameViewController: UIViewController
 		{
 			NotificationCenter.default.removeObserver(observer)
 		}
-		engine?.accelerometer.stop()
-		engine?.gyroscope.stop()
+		motion?.stop()
 		engine?.finish()
 	}
 

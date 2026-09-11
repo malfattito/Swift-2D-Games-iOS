@@ -9,23 +9,29 @@ cross-platform: quase todo o código é compartilhado, e só a camada de host
 
 ```
 Sources/
-  SGames2D/            Motor (cross-platform)
-    SGWindowManager.swift      Núcleo portável: back buffer, drawString, present
-    SGSurface+iOS.swift        Host iOS (#if os(iOS)): UIView + CALayer + gestos
-    SGTouchScreen.swift        Entrada de toque/gestos (portável, alimentada pelo host)
-    SGAccelerometer.swift      Inclinação do aparelho (CoreMotion; no-op fora do iOS)
-    SGGyroscope.swift          Velocidade angular (CoreMotion; no-op fora do iOS)
-    SGAudioSession.swift       Sessao de audio iOS/tvOS (silencioso, interrupcoes)
+  SGames2D/            Motor: core portável (sem UIKit/AppKit/CoreMotion/Metal)
+    SGWindowManager.swift      Back buffer, drawString, present (SGRenderSurface)
+    SGEngine.swift             Laço, cenas, pausa/retomada
+    SGTouchScreen.swift        Entrada de toque/gestos (alimentada pelo host)
+    SGAccelerometer.swift      Inclinação do aparelho (valor; alimentado pelo host)
+    SGGyroscope.swift          Velocidade angular (valor; alimentado pelo host)
     SGLog.swift                Log do motor (os.Logger + stderr)
     ...                        Render/lógica/áudio/assets (CoreGraphics, CoreText,
-                               ImageIO, AVFoundation) — já portáveis
+                               ImageIO, AVFoundation)
+  SGames2DHost/        Host Apple (#if os(iOS)/os(tvOS); compila vazio no macOS)
+    SGSurface+iOS.swift        UIView + CALayer + gestos → SGTouchScreen
+    SGAudioSession.swift       Sessão de áudio (silencioso, interrupções)
+    SGMotionDriver.swift       CoreMotion → SGAccelerometer/SGGyroscope
   Game/                Jogo compartilhado: cenas, Resources, registro de cenas
     Cena*.swift, Cenas.swift, GameResources.swift, GameEntry.swift
     Resources/Images, Resources/Sounds
   AppiOS/              App iOS (UIKit) — só no alvo Xcode
     AppDelegate.swift          @main, cria a janela e o GameViewController
-    GameViewController.swift   Liga motor + superfície + toque, inicia sensores
-Package.swift          Compila o código COMPARTILHADO (macOS host) p/ verificação
+    GameViewController.swift   Liga motor + superfície + toque + sensores + ciclo de vida
+Tests/SGames2DTests/   Testes headless (swift test): cenas, motor, núcleo
+tool/check_core_imports.sh  Falha se core/jogo importarem frameworks de plataforma
+docs/ARCHITECTURE.md   Camadas, quadro, threads, testes
+Package.swift          Compila e testa o código COMPARTILHADO (macOS host)
 project.yml            XcodeGen: gera o app iOS (o SwiftPM não faz .app iOS)
 ```
 
@@ -60,7 +66,11 @@ xcodebuild -project 2D-Games-Swift-iOS.xcodeproj -scheme Games2D \
 **Código compartilhado (verificação no macOS):**
 ```sh
 swift build
+swift test                      # cenas headless + núcleo
+tool/check_core_imports.sh      # regra de dependência
+swiftlint lint --strict         # estilo (config em .swiftlint.yml)
 ```
+O CI (`.github/workflows/ci.yml`) roda tudo isso e o build do app no simulador.
 
 ## Controles (iOS)
 

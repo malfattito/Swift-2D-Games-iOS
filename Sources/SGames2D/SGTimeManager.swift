@@ -28,6 +28,13 @@ public enum SGTimeManager
 		return currentFrameTime
 	}
 
+	//Para os testes: fixa o dt do quadro sem depender do relogio real
+	static func setCurrentFrameTime(_ milliseconds: Int64)
+	{
+		currentFrameTime = milliseconds
+		lastFrameTime = DispatchTime.now().uptimeNanoseconds
+	}
+
 	/*******************************************
 	* Name: restart()
 	* Description: restart the last frame time

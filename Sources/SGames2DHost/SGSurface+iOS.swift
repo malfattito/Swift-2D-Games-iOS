@@ -15,8 +15,9 @@
 ************************************************************************/
 
 #if os(iOS)
-import UIKit
 import QuartzCore
+import SGames2D
+import UIKit
 
 public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDelegate
 {
