@@ -39,12 +39,27 @@ public final class SGTileLayer: SGNode
 	//com a cena (vetSprites), entao desliga isto
 	public var updatesActors = true
 
-	//Elevacao por celula: blocos empilhados (iso) ou andares (top-down)
+	//Elevacao por celula: blocos empilhados (iso) ou andares (top-down).
+	//Tem de ter as dimensoes do mapa: uma leitura fora dele da a volta
 	public var elevation: SGTileMap?
+	{
+		didSet
+		{
+			if let e = elevation, e.columns != map.columns || e.rows != map.rows
+			{
+				SGLog.warning("SGTileLayer: mapa de elevacao \(e.columns)x\(e.rows) difere do mapa \(map.columns)x\(map.rows)")
+			}
+		}
+	}
 	public var elevationFillFrame = -1
 	public var blockHeightRatio = 0.5
 
-	public var seamInset = 0.5
+	//Recuo do retangulo de origem de cada quadro, em texels. O motor Dart usa
+	//0,5 porque o canvas dele filtra linear; aqui os renderers amostram
+	//nearest (e o Metal recua meio texel por conta propria quando filtra
+	//linear), entao o padrao e 0: o quadro inteiro, pixel a pixel. Os goldens
+	//compartilhados com o Dart pedem 0,5 explicitamente.
+	public var seamInset = 0.0
 	{
 		didSet { if seamInset != oldValue { sourceRects.removeAll() } }
 	}
@@ -55,6 +70,7 @@ public final class SGTileLayer: SGNode
 	}
 
 	private var sourceRects: [Int: CGRect] = [:]
+	private var reportedFrames: Set<Int> = []
 	private var previousScroll: SGVector2D?
 	private(set) var drawScroll = SGVector2D.zero
 
@@ -62,14 +78,17 @@ public final class SGTileLayer: SGNode
 	public weak var gameManager: SGEngine?
 	public var autoRender = false
 
+	//wrap por padrao so na projecao ortogonal (o rolamento infinito do
+	//shooter); iso e top-down nascem finitos, como as fabricas herdadas
 	public init(map: SGTileMap, tileset: SGSpriteSheet, projection: SGTileProjection = SGOrthoProjection(),
-	            wrap: Bool = true, wrapX: Bool? = nil, wrapY: Bool? = nil, zoom: Double = 1, name: String? = nil)
+	            wrap: Bool? = nil, wrapX: Bool? = nil, wrapY: Bool? = nil, zoom: Double = 1, name: String? = nil)
 	{
 		self.map = map
 		self.tileset = tileset
 		self.projection = projection
-		self.wrapX = wrapX ?? wrap
-		self.wrapY = wrapY ?? wrap
+		let wraps = wrap ?? (projection is SGOrthoProjection)
+		self.wrapX = wrapX ?? wraps
+		self.wrapY = wrapY ?? wraps
 		self.zoom = zoom <= 0 ? 1 : zoom
 		super.init(name: name)
 		drawScroll = scroll
@@ -203,6 +222,12 @@ public final class SGTileLayer: SGNode
 	{
 		let count = tileset.frameCount
 		let index = frame < 0 ? 0 : (frame >= count ? count - 1 : frame)
+		if index != frame && reportedFrames.insert(frame).inserted
+		{
+			//Um indice fora da folha (paleta errada) vira o quadro da ponta;
+			//avisa uma vez por indice em vez de desenhar errado em silencio
+			SGLog.warning("SGTileLayer: quadro \(frame) fora da folha de \(count) quadros; usando \(index)")
+		}
 		if let cached = sourceRects[index] { return cached }
 		var rect = tileset.frameRect(index)
 		if seamInset > 0 { rect = rect.insetBy(dx: seamInset, dy: seamInset) }
@@ -238,7 +263,10 @@ public final class SGTileLayer: SGNode
 	{
 		if let previous = previousScroll, renderer.interpolation < 1
 		{
-			drawScroll = previous.lerp(scroll, renderer.interpolation)
+			//Pelo caminho mais curto: um scroll que deu a volta no mapa entre
+			//os dois passos nao faz o quadro intermediario saltar meio mapa
+			let delta = projection.wrapScrollDelta(self, scroll - previous)
+			drawScroll = previous + delta * renderer.interpolation
 		}
 		else
 		{

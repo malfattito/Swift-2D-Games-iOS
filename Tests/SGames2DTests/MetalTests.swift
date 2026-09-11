@@ -123,6 +123,30 @@ final class MetalTests: XCTestCase
 		assertColor(after.0, after.1, 255, 255, 0, "depois do pop, sem clip")
 	}
 
+	func testPoligonoConcavoPreencheSoOPoligono()
+	{
+		//Um L cujo primeiro vertice nao enxerga o poligono inteiro: um leque a
+		//partir dele pintaria o canto de fora (a reentrancia). O clip por
+		//stencil passa pelo mesmo caminho
+		let l = [SGVector2D(700, 400), SGVector2D(400, 400), SGVector2D(400, 700),
+		         SGVector2D(100, 700), SGVector2D(100, 100), SGVector2D(700, 100)]
+		renderer.begin(viewport: viewport, clearColor: .black)
+		renderer.drawPolygon(l, SGPaint.fill(SGColor(argb: 0xFF00FF00)))
+		renderer.pushClipPolygon(l.map { $0 + SGVector2D(900, 0) })
+		renderer.drawRect(CGRect(x: 900, y: 0, width: 800, height: 800), SGPaint.fill(SGColor(argb: 0xFFFF0000)))
+		renderer.pop()
+		renderer.end()
+
+		let inside = px(250, 250)
+		assertColor(inside.0, inside.1, 0, 255, 0, "dentro do L")
+		let notch = px(450, 560)
+		assertColor(notch.0, notch.1, 0, 0, 0, "a reentrancia fica de fora")
+		let clipInside = px(1150, 250)
+		assertColor(clipInside.0, clipInside.1, 255, 0, 0, "dentro do clip")
+		let clipNotch = px(1350, 560)
+		assertColor(clipNotch.0, clipNotch.1, 0, 0, 0, "o clip tambem respeita a reentrancia")
+	}
+
 	func testCameraEPilhaMovemODesenho()
 	{
 		let camera = SGCamera(viewport: viewport)

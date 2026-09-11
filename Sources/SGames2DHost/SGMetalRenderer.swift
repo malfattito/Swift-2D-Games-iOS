@@ -527,7 +527,7 @@ public final class SGMetalRenderer: SGRenderer
 	//onde o valor do stencil e igual a profundidade
 	private func pushStencil(_ design: [SGVector2D])
 	{
-		let shape = fan(design, color: .white, opacity: 1, u: 0, v: 0)
+		let shape = triangulate(design, color: .white, opacity: 1)
 		frames.append(.stencil(vertices: shape))
 		appendDraw(kind: .stencilIn, texture: nil, shape, linear: false)
 		stencilDepth += 1
@@ -575,6 +575,7 @@ public final class SGMetalRenderer: SGRenderer
 		        vertex(p[3], uv[3].0, uv[3].1, color, opacity)]
 	}
 
+	//Leque a partir do primeiro ponto: so para poligonos convexos (circulos)
 	private func fan(_ points: [SGVector2D], color: SGColor, opacity: Double, u: Double, v: Double) -> [Vertex]
 	{
 		guard points.count >= 3 else { return [] }
@@ -587,6 +588,96 @@ public final class SGMetalRenderer: SGRenderer
 			out.append(vertex(points[i + 1], u, v, color, opacity))
 		}
 		return out
+	}
+
+	//Um poligono simples qualquer (concavo inclusive) por corte de orelhas,
+	//como o CoreGraphics preenche um path. Um leque cobriria area fora do
+	//poligono e, no stencil, contaria duas vezes onde os triangulos se
+	//sobrepoem (buraco no clip). Poligonos degenerados caem no leque.
+	private func triangulate(_ points: [SGVector2D], color: SGColor, opacity: Double) -> [Vertex]
+	{
+		guard points.count > 3 else { return fan(points, color: color, opacity: opacity, u: 0, v: 0) }
+
+		var indices = Array(points.indices)
+		if SGMetalRenderer.signedArea(points) < 0 { indices.reverse() }
+
+		var out: [Vertex] = []
+		out.reserveCapacity((points.count - 2) * 3)
+		var attempts = 0
+		while indices.count > 3 && attempts <= points.count * points.count, let ear = SGMetalRenderer.ear(points, indices)
+		{
+			attempts += 1
+			out.append(vertex(points[ear.a], 0, 0, color, opacity))
+			out.append(vertex(points[ear.b], 0, 0, color, opacity))
+			out.append(vertex(points[ear.c], 0, 0, color, opacity))
+			indices.remove(at: ear.position)
+		}
+		out.append(contentsOf: fan(indices.map { points[$0] }, color: color, opacity: opacity, u: 0, v: 0))
+		return out
+	}
+
+	private static func signedArea(_ points: [SGVector2D]) -> Double
+	{
+		var area = 0.0
+		for i in points.indices
+		{
+			let a = points[i]
+			let b = points[(i + 1) % points.count]
+			area += a.x * b.y - b.x * a.y
+		}
+		return area
+	}
+
+	private static func cross(_ a: SGVector2D, _ b: SGVector2D, _ c: SGVector2D) -> Double
+	{
+		return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+	}
+
+	//Uma orelha: vertice convexo cujo triangulo com os vizinhos nao contem
+	//outro vertice do poligono (o que sobra dele)
+	private static func ear(_ points: [SGVector2D], _ indices: [Int]) -> (position: Int, a: Int, b: Int, c: Int)?
+	{
+		for i in 0 ..< indices.count
+		{
+			let ia = indices[(i + indices.count - 1) % indices.count]
+			let ib = indices[i]
+			let ic = indices[(i + 1) % indices.count]
+			let a = points[ia], b = points[ib], c = points[ic]
+			if cross(a, b, c) <= 1e-9 { continue }   //vertice reflexo ou colinear
+
+			let blocked = indices.contains
+			{
+				j in
+				j != ia && j != ib && j != ic
+					&& cross(a, b, points[j]) > 1e-9 && cross(b, c, points[j]) > 1e-9 && cross(c, a, points[j]) > 1e-9
+			}
+			if !blocked { return (i, ia, ib, ic) }
+		}
+		return nil
+	}
+
+	//Nearest ao ampliar pixel art; linear ao REDUZIR, porque nearest descarta
+	//colunas de texel de forma irregular (moire nos tiles quando a escala
+	//design -> tela e fracionaria, como em todo iPhone)
+	private func samplesLinear(sourceSize: CGSize, designSize: CGSize, _ transform: CGAffineTransform) -> Bool
+	{
+		if !pixelArt { return true }
+		guard let viewport = viewport else { return false }
+		let px = viewport.scale * contentsScale
+		let sx = Double(hypot(transform.a, transform.b)) * px
+		let sy = Double(hypot(transform.c, transform.d)) * px
+		return Double(designSize.width) * sx < Double(sourceSize.width) - 0.5
+			|| Double(designSize.height) * sy < Double(sourceSize.height) - 0.5
+	}
+
+	//Com filtro linear o quadro recua meio texel para nao sangrar o vizinho
+	//da folha (a mesma regra do inset do motor Dart, mas dentro do renderer)
+	private func uvRect(_ source: CGRect, _ tex: MTLTexture, linear: Bool) -> CGRect
+	{
+		var s = source
+		if linear && s.width > 1 && s.height > 1 { s = s.insetBy(dx: 0.5, dy: 0.5) }
+		return CGRect(x: s.minX / CGFloat(tex.width), y: s.minY / CGFloat(tex.height),
+		              width: s.width / CGFloat(tex.width), height: s.height / CGFloat(tex.height))
 	}
 
 	private func appendDraw(kind: DrawKind, texture: MTLTexture?, _ verts: [Vertex], linear: Bool)
@@ -681,18 +772,16 @@ public final class SGMetalRenderer: SGRenderer
 		let h = Double(source.height)
 		let local = CGAffineTransform.compose(x: position.x, y: position.y, rotation: rotation,
 		                                      scaleX: scale.x * (flipX ? -1 : 1), scaleY: scale.y * (flipY ? -1 : 1))
-		let uv = CGRect(x: source.minX / CGFloat(tex.width), y: source.minY / CGFloat(tex.height),
-		                width: source.width / CGFloat(tex.width), height: source.height / CGFloat(tex.height))
-		appendQuad(texture: tex, CGRect(x: -anchor.x * w, y: -anchor.y * h, width: w, height: h), uv: uv,
-		           color: .white, opacity: opacity, local: local, linear: !pixelArt)
+		let linear = samplesLinear(sourceSize: source.size, designSize: source.size, local.concatenating(stack.current))
+		appendQuad(texture: tex, CGRect(x: -anchor.x * w, y: -anchor.y * h, width: w, height: h),
+		           uv: uvRect(source, tex, linear: linear), color: .white, opacity: opacity, local: local, linear: linear)
 	}
 
 	public func drawImageRect(_ texture: SGImage, source: CGRect, destination: CGRect, opacity: Double)
 	{
 		guard isVisible(destination), let tex = self.texture(for: texture) else { return }
-		let uv = CGRect(x: source.minX / CGFloat(tex.width), y: source.minY / CGFloat(tex.height),
-		                width: source.width / CGFloat(tex.width), height: source.height / CGFloat(tex.height))
-		appendQuad(texture: tex, destination, uv: uv, color: .white, opacity: opacity, linear: !pixelArt)
+		let linear = samplesLinear(sourceSize: source.size, designSize: destination.size, stack.current)
+		appendQuad(texture: tex, destination, uv: uvRect(source, tex, linear: linear), color: .white, opacity: opacity, linear: linear)
 	}
 
 	public func drawImageParallelogram(_ texture: SGImage, source: CGRect, origin: SGVector2D,
@@ -702,10 +791,12 @@ public final class SGMetalRenderer: SGRenderer
 		guard isVisible(bounds), let tex = self.texture(for: texture) else { return }
 		let t = stack.current
 		let p = [origin, origin + edge, origin + edge + rise, origin + rise].map { t.apply($0) }
-		let u0 = Double(source.minX / CGFloat(tex.width)), u1 = Double(source.maxX / CGFloat(tex.width))
-		let v0 = Double(source.minY / CGFloat(tex.height)), v1 = Double(source.maxY / CGFloat(tex.height))
+		let linear = samplesLinear(sourceSize: source.size, designSize: CGSize(width: edge.length, height: rise.length), t)
+		let uv = uvRect(source, tex, linear: linear)
+		let u0 = Double(uv.minX), u1 = Double(uv.maxX)
+		let v0 = Double(uv.minY), v1 = Double(uv.maxY)
 		appendDraw(kind: .color, texture: tex, quad(p, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], color: .white, opacity: opacity),
-		           linear: !pixelArt)
+		           linear: linear)
 	}
 
 	// ---- formas ---------------------------------------------------------------------------
@@ -760,7 +851,7 @@ public final class SGMetalRenderer: SGRenderer
 		if paint.filled
 		{
 			let t = stack.current
-			appendDraw(kind: .color, texture: nil, fan(points.map { t.apply($0) }, color: paint.color, opacity: 1, u: 0, v: 0), linear: false)
+			appendDraw(kind: .color, texture: nil, triangulate(points.map { t.apply($0) }, color: paint.color, opacity: 1), linear: false)
 		}
 		else
 		{

@@ -188,8 +188,20 @@ public final class SGCoreGraphicsRenderer: SGRenderer
 		g.saveGState()
 		g.concatenate(local)
 		if opacity < 1 { g.setAlpha(CGFloat(max(0, opacity))) }
+		g.interpolationQuality = interpolation(g.ctm, sourceSize: source.size, drawnSize: CGSize(width: w, height: h))
 		g.draw(image, in: CGRect(x: -anchor.x * w, y: -anchor.y * h, width: w, height: h))
 		g.restoreGState()
+	}
+
+	//O contexto e .none (pixel art nitida), mas REDUZIR sem filtro descarta
+	//colunas de texel de forma irregular (moire nos tiles quando a escala
+	//design -> tela e fracionaria): ao reduzir, filtra
+	private func interpolation(_ ctm: CGAffineTransform, sourceSize: CGSize, drawnSize: CGSize) -> CGInterpolationQuality
+	{
+		let sx = hypot(ctm.a, ctm.b)
+		let sy = hypot(ctm.c, ctm.d)
+		let minifies = drawnSize.width * sx < sourceSize.width - 0.5 || drawnSize.height * sy < sourceSize.height - 0.5
+		return minifies ? .medium : .none
 	}
 
 	public func drawImageRect(_ texture: SGImage, source: CGRect, destination: CGRect, opacity: Double)
@@ -199,10 +211,12 @@ public final class SGCoreGraphicsRenderer: SGRenderer
 		imageCalls += 1
 		let g = ctx
 		let rect = snapToDevicePixels(destination)
-		if opacity < 1
+		let quality = interpolation(g.ctm, sourceSize: source.size, drawnSize: rect.size)
+		if opacity < 1 || quality != .none
 		{
 			g.saveGState()
-			g.setAlpha(CGFloat(max(0, opacity)))
+			if opacity < 1 { g.setAlpha(CGFloat(max(0, opacity))) }
+			g.interpolationQuality = quality
 			g.draw(image, in: rect)
 			g.restoreGState()
 		}
@@ -248,6 +262,7 @@ public final class SGCoreGraphicsRenderer: SGRenderer
 		g.saveGState()
 		g.concatenate(face)
 		if opacity < 1 { g.setAlpha(CGFloat(max(0, opacity))) }
+		g.interpolationQuality = interpolation(g.ctm, sourceSize: source.size, drawnSize: CGSize(width: w, height: h))
 		g.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
 		g.restoreGState()
 	}

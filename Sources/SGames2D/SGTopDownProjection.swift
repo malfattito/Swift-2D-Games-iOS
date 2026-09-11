@@ -73,6 +73,11 @@ public final class SGTopDownProjection: SGTileProjection
 		return floor.normalizeScroll(layer, scroll)
 	}
 
+	public override func wrapScrollDelta(_ layer: SGTileLayer, _ delta: SGVector2D) -> SGVector2D
+	{
+		return floor.wrapScrollDelta(layer, delta)
+	}
+
 	public override func pickCell(_ layer: SGTileLayer, _ point: SGVector2D) -> SGCell?
 	{
 		let cell = localToCell(layer, point)
@@ -107,7 +112,11 @@ public final class SGTopDownProjection: SGTileProjection
 		let th = layer.tileScreenHeight
 		guard tw > 0, th > 0 else { return }
 
-		let cam = cameraTarget?.position ?? cameraCenter ?? SGVector2D(Double(visible.midX), Double(visible.midY))
+		//O ponto de fuga acompanha o alvo ONDE ELE E DESENHADO (interpolado
+		//entre dois passos), senao os predios andam em degraus enquanto o
+		//chao e o ator deslizam
+		let cam = cameraTarget?.interpolatedTransform(renderer.interpolation).position
+			?? cameraCenter ?? SGVector2D(Double(visible.midX), Double(visible.midY))
 		camera = cam
 		collectBuildings(layer, visible, cam, tallest, tw, th)
 		orderActors(layer)
@@ -170,27 +179,20 @@ public final class SGTopDownProjection: SGTileProjection
 
 		let scroll = layer.drawScroll
 		let map = layer.map
-		var firstColumn = Int(((Double(scan.minX) - scroll.x) / tw).rounded(.down))
-		var lastColumn = Int(((Double(scan.maxX) - scroll.x) / tw).rounded(.up)) - 1
-		var firstRow = Int(((Double(scan.minY) - scroll.y) / th).rounded(.down))
-		var lastRow = Int(((Double(scan.maxY) - scroll.y) / th).rounded(.up)) - 1
-		if !layer.wrapX
+		guard let columnRange = SGOrthoProjection.cellRange(Double(scan.minX), Double(scan.maxX), offset: scroll.x, size: tw,
+		                                                    count: map.columns, wraps: layer.wrapX),
+		      let rowRange = SGOrthoProjection.cellRange(Double(scan.minY), Double(scan.maxY), offset: scroll.y, size: th,
+		                                                 count: map.rows, wraps: layer.wrapY)
+		else
 		{
-			firstColumn = max(0, firstColumn)
-			lastColumn = min(map.columns - 1, lastColumn)
+			return
 		}
-		if !layer.wrapY
-		{
-			firstRow = max(0, firstRow)
-			lastRow = min(map.rows - 1, lastRow)
-		}
-		guard firstRow <= lastRow, firstColumn <= lastColumn else { return }
 
-		for row in firstRow ... lastRow
+		for row in rowRange
 		{
 			let cy = scroll.y + (Double(row) + 0.5) * th
 			let dy = cy - cam.y
-			for column in firstColumn ... lastColumn
+			for column in columnRange
 			{
 				let height = layer.elevationAt(SGCell(column, row))
 				if height <= 0 { continue }

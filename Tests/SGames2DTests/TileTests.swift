@@ -117,6 +117,7 @@ final class TileTests: XCTestCase
 		map.set(2, 1, 2)
 		map.set(0, 1, 3)
 		let layer = SGTileLayer(map: map, tileset: sheet("tiles", 64, 64, rows: 2, columns: 2), zoom: 1.5)
+		layer.seamInset = 0.5   //o inset do canvas linear do Dart
 		layer.scroll = SGVector2D(-20, 130)
 		layer.opacity = 0.75
 
@@ -140,6 +141,7 @@ final class TileTests: XCTestCase
 
 		let layer = SGTileLayer(map: map, tileset: sheet("cubes", 640, 512, rows: 4, columns: 5),
 		                        projection: SGIsoProjection(), wrap: false)
+		layer.seamInset = 0.5
 		layer.elevation = elevation
 		layer.elevationFillFrame = 14
 		layer.scroll = SGVector2D(600, 100)
@@ -166,6 +168,7 @@ final class TileTests: XCTestCase
 		let layer = SGTileLayer(map: SGTileMap(columns: 8, rows: 8, fill: 1), tileset: sheet("city", 128, 128, rows: 4, columns: 4),
 		                        projection: SGTopDownProjection(perspective: 0.15, wallFrame: 2, cameraCenter: SGVector2D(140, 120)),
 		                        wrap: false)
+		layer.seamInset = 0.5
 		layer.elevation = storeys
 		layer.map.set(1, 1, 8)
 		layer.map.set(2, 1, 8)
@@ -186,6 +189,102 @@ final class TileTests: XCTestCase
 		r.end()
 		XCTAssertEqual(r.depth, 0)
 		expectDrawList(r, "dart_topdown_layer_buildings_actors")
+	}
+
+	// ---- interpolacao, wrap e cull ---------------------------------------------------------
+
+	func testScrollInterpoladoNaoAtravessaACosturaDoWrap()
+	{
+		//Periodo vertical 128: o passo leva o scroll de 120 a 136, que dobra em 8.
+		//O quadro no meio do passo desenha em 128 (= 0), nunca em 64
+		let layer = SGTileLayer(map: SGTileMap(columns: 3, rows: 2, fill: 0), tileset: sheet("t", 64, 64, rows: 2, columns: 2))
+		layer.scroll = SGVector2D(0, 120)
+		layer.scrollSpeed = SGVector2D(0, 16)
+		layer.update(1)
+		XCTAssertEqual(layer.scroll.y, 8, accuracy: 1e-9)
+
+		let r = frame(200, 150)
+		r.interpolation = 0.5
+		layer.render(r)
+		r.end()
+		XCTAssertEqual(layer.drawScroll.y, 128, accuracy: 1e-9)
+
+		//Sem dar a volta, a interpolacao continua a de sempre
+		layer.scroll = SGVector2D(0, 10)
+		layer.update(1)
+		r.interpolation = 0.25
+		layer.render(r)
+		XCTAssertEqual(layer.drawScroll.y, 14, accuracy: 1e-9)
+	}
+
+	func testIsoNormalizaOScrollNaRede()
+	{
+		//Uma volta em colunas desloca (5*64, 5*32): 330,165 e 10,5 mais uma volta
+		let layer = SGTileLayer(map: SGTileMap(columns: 5, rows: 5, fill: 0), tileset: sheet("t", 128, 128, rows: 1, columns: 1),
+		                        projection: SGIsoProjection(), wrap: true)
+		let n = layer.projection.normalizeScroll(layer, SGVector2D(330, 165))
+		XCTAssertEqual(n.x, 10, accuracy: 1e-9)
+		XCTAssertEqual(n.y, 5, accuracy: 1e-9)
+		let d = layer.projection.wrapScrollDelta(layer, SGVector2D(-310, -155))
+		XCTAssertEqual(d.x, 10, accuracy: 1e-9, "o delta mais curto e uma volta a frente")
+		XCTAssertEqual(d.y, 5, accuracy: 1e-9)
+	}
+
+	func testIsoETopDownNascemSemWrapEOrthoComWrap()
+	{
+		let t = sheet("t", 64, 64, rows: 1, columns: 1)
+		XCTAssertTrue(SGTileLayer(map: SGTileMap(columns: 2, rows: 2), tileset: t).wrap)
+		XCTAssertFalse(SGTileLayer(map: SGTileMap(columns: 2, rows: 2), tileset: t, projection: SGIsoProjection()).wrap)
+		XCTAssertFalse(SGTileLayer(map: SGTileMap(columns: 2, rows: 2), tileset: t, projection: SGTopDownProjection()).wrap)
+	}
+
+	func testCullIlimitadoDesenhaUmPeriodoSo()
+	{
+		//Um no com escala zero acima da camada deixa o cull infinito; uma
+		//camada com wrap nao pode varrer o infinito: desenha o mapa uma vez
+		let t = sheet("t", 64, 64, rows: 1, columns: 1)
+		let storeys = SGTileMap(columns: 3, rows: 2, fill: 1)
+		let projections: [SGTileProjection] = [SGOrthoProjection(), SGIsoProjection(), SGTopDownProjection(wallFrame: 0)]
+		for projection in projections
+		{
+			let layer = SGTileLayer(map: SGTileMap(columns: 3, rows: 2, fill: 0), tileset: t, projection: projection, wrap: true)
+			layer.elevation = storeys
+			let r = frame(200, 150)
+			r.pushTransform(translation: .zero, rotation: 0, scale: .zero)
+			XCTAssertTrue(r.cullRect.isUnbounded)
+			layer.render(r)
+			r.pop()
+			r.end()
+			let expected = projection is SGTopDownProjection ? 12 : 6   //chao + telhados
+			XCTAssertEqual(r.ofKind(.imageRect).count, expected, "\(type(of: projection))")
+		}
+	}
+
+	func testTopDownProjetaAPartirDoAlvoInterpolado()
+	{
+		let storeys = SGTileMap(columns: 8, rows: 8, fill: 0)
+		storeys.set(5, 5, 1)
+		let projection = SGTopDownProjection(perspective: 0.15, wallFrame: -1)
+		let layer = SGTileLayer(map: SGTileMap(columns: 8, rows: 8, fill: 1), tileset: sheet("city", 128, 128, rows: 4, columns: 4),
+		                        projection: projection, wrap: false)
+		layer.elevation = storeys
+
+		let car = SGSprite(image: SGImageManager.placeholder(width: 16, height: 24, id: "car"))
+		car.position = SGVector2D(100, 100)
+		car.update(0)   //guarda o passo anterior
+		car.position = SGVector2D(200, 200)
+		layer.actors.append(car)
+		projection.cameraTarget = car
+
+		let r = frame(320, 240)
+		r.interpolation = 0.5
+		layer.render(r)
+		r.end()
+
+		//O telhado de (5,5) com a camera em (150,150): 150 + (160 - 150) * 1.15 = 161.5
+		let roof = r.ofKind(.imageRect).last
+		XCTAssertNotNil(roof)
+		XCTAssertTrue(roof?.arguments.contains("dst=[161.5 161.5") == true, roof?.arguments ?? "sem telhado")
 	}
 
 	// ---- API herdada -------------------------------------------------------------------

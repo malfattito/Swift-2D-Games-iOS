@@ -29,7 +29,8 @@ open class SGTileProjection
 	}
 
 	//A celula sob o ponto, olhando de cima: com elevacao, o topo mais alto
-	//que cobre o ponto vence
+	//que cobre o ponto vence. So os TOPOS sao testados (como no Dart): um
+	//ponto na face lateral de um bloco alto cai na celula atras dele
 	open func pickCell(_ layer: SGTileLayer, _ point: SGVector2D) -> SGCell?
 	{
 		let top = layer.maxElevation
@@ -86,6 +87,22 @@ open class SGTileProjection
 	{
 		return scroll
 	}
+
+	//A diferenca entre dois scrolls pelo caminho mais curto: quando o scroll
+	//da a volta no mapa, o quadro interpolado entre os dois passos nao pode
+	//atravessar meio mapa (o render e periodico, entao o menor delta vale)
+	open func wrapScrollDelta(_ layer: SGTileLayer, _ delta: SGVector2D) -> SGVector2D
+	{
+		return delta
+	}
+
+	//O menor representante de value no periodo: em [-periodo/2, periodo/2)
+	static func shortest(_ value: Double, _ period: Double) -> Double
+	{
+		guard period > 0 else { return value }
+		let r = SGOrthoProjection.euclidean(value, period)
+		return r >= period / 2 ? r - period : r
+	}
 }
 
 public final class SGOrthoProjection: SGTileProjection
@@ -126,10 +143,47 @@ public final class SGOrthoProjection: SGTileProjection
 		return r < 0 ? r + period : r
 	}
 
+	public override func wrapScrollDelta(_ layer: SGTileLayer, _ delta: SGVector2D) -> SGVector2D
+	{
+		var x = delta.x
+		var y = delta.y
+		if layer.wrapX && layer.mapScreenWidth > 0
+		{
+			x = SGTileProjection.shortest(x, layer.mapScreenWidth)
+		}
+		if layer.wrapY && layer.mapScreenHeight > 0
+		{
+			y = SGTileProjection.shortest(y, layer.mapScreenHeight)
+		}
+		return SGVector2D(x, y)
+	}
+
 	public override func render(_ layer: SGTileLayer, _ renderer: SGRenderer, _ visible: CGRect)
 	{
 		renderTiles(layer, renderer, visible)
 		renderActors(layer, renderer)
+	}
+
+	//O intervalo de celulas [primeira, ultima] que toca [minimo, maximo) num
+	//eixo; sem wrap (ou com o cull ilimitado, quando uma transformacao
+	//singular deixou o retangulo visivel infinito) fica dentro do mapa: nunca
+	//se varre mais de um periodo
+	static func cellRange(_ minimum: Double, _ maximum: Double, offset: Double, size: Double,
+	                      count: Int, wraps: Bool) -> ClosedRange<Int>?
+	{
+		var first = 0
+		var last = count - 1
+		if !(minimum <= -1e8 && maximum >= 1e8)
+		{
+			first = Int(((minimum - offset) / size).rounded(.down))
+			last = Int(((maximum - offset) / size).rounded(.up)) - 1
+			if !wraps
+			{
+				first = max(0, first)
+				last = min(count - 1, last)
+			}
+		}
+		return first <= last ? first ... last : nil
 	}
 
 	//So as celulas dentro do retangulo visivel; cada bloco vai ate onde o
@@ -147,22 +201,18 @@ public final class SGOrthoProjection: SGTileProjection
 		let sx = scroll.x
 		let sy = scroll.y
 
-		var firstColumn = Int(((Double(visible.minX) - sx) / tw).rounded(.down))
-		var lastColumn = Int(((Double(visible.maxX) - sx) / tw).rounded(.up)) - 1
-		var firstRow = Int(((Double(visible.minY) - sy) / th).rounded(.down))
-		var lastRow = Int(((Double(visible.maxY) - sy) / th).rounded(.up)) - 1
-
-		if !layer.wrapX
+		guard let columnRange = SGOrthoProjection.cellRange(Double(visible.minX), Double(visible.maxX), offset: sx, size: tw,
+		                                                    count: columns, wraps: layer.wrapX),
+		      let rowRange = SGOrthoProjection.cellRange(Double(visible.minY), Double(visible.maxY), offset: sy, size: th,
+		                                                 count: rows, wraps: layer.wrapY)
+		else
 		{
-			firstColumn = max(0, firstColumn)
-			lastColumn = min(columns - 1, lastColumn)
+			return
 		}
-		if !layer.wrapY
-		{
-			firstRow = max(0, firstRow)
-			lastRow = min(rows - 1, lastRow)
-		}
-		if firstColumn > lastColumn || firstRow > lastRow { return }
+		let firstColumn = columnRange.lowerBound
+		let lastColumn = columnRange.upperBound
+		let firstRow = rowRange.lowerBound
+		let lastRow = rowRange.upperBound
 
 		let wrappedFirstColumn = SGTileMap.wrapIndex(firstColumn, columns)
 		for row in firstRow ... lastRow
@@ -224,6 +274,47 @@ public final class SGIsoProjection: SGTileProjection
 		return Double(cell.column + cell.row)
 	}
 
+	//Com wrap o mapa se repete numa rede: uma volta em colunas desloca
+	//(colunas*halfW, colunas*halfH) e uma volta em linhas
+	//(-linhas*halfW, linhas*halfH). O scroll em coordenadas da rede (voltas
+	//em colunas, voltas em linhas)
+	private func latticeCoordinates(_ layer: SGTileLayer, _ scroll: SGVector2D) -> (Double, Double)?
+	{
+		let halfW = layer.tileScreenWidth / 2
+		let halfH = diamondHeight(layer) / 2
+		guard halfW > 0, halfH > 0, layer.map.columns > 0, layer.map.rows > 0 else { return nil }
+		let u = scroll.x / halfW
+		let v = scroll.y / halfH
+		return ((u + v) / 2 / Double(layer.map.columns), (v - u) / 2 / Double(layer.map.rows))
+	}
+
+	private func fromLattice(_ layer: SGTileLayer, _ a: Double, _ b: Double) -> SGVector2D
+	{
+		let halfW = layer.tileScreenWidth / 2
+		let halfH = diamondHeight(layer) / 2
+		let columns = Double(layer.map.columns)
+		let rows = Double(layer.map.rows)
+		return SGVector2D((a * columns - b * rows) * halfW, (a * columns + b * rows) * halfH)
+	}
+
+	//Dobra o scroll numa volta da rede por eixo com wrap, para nao crescer
+	//sem limite num rolamento continuo
+	public override func normalizeScroll(_ layer: SGTileLayer, _ scroll: SGVector2D) -> SGVector2D
+	{
+		guard layer.wrapX || layer.wrapY, var (a, b) = latticeCoordinates(layer, scroll) else { return scroll }
+		if layer.wrapX { a = SGOrthoProjection.euclidean(a, 1) }
+		if layer.wrapY { b = SGOrthoProjection.euclidean(b, 1) }
+		return fromLattice(layer, a, b)
+	}
+
+	public override func wrapScrollDelta(_ layer: SGTileLayer, _ delta: SGVector2D) -> SGVector2D
+	{
+		guard layer.wrapX || layer.wrapY, var (a, b) = latticeCoordinates(layer, delta) else { return delta }
+		if layer.wrapX { a = SGTileProjection.shortest(a, 1) }
+		if layer.wrapY { b = SGTileProjection.shortest(b, 1) }
+		return fromLattice(layer, a, b)
+	}
+
 	// swiftlint:disable:next cyclomatic_complexity
 	public override func render(_ layer: SGTileLayer, _ renderer: SGRenderer, _ visible: CGRect)
 	{
@@ -241,10 +332,14 @@ public final class SGIsoProjection: SGTileProjection
 		let fill = layer.elevationFillFrame
 		let lift = Double(layer.maxElevation) * rise
 
+		//Cull ilimitado (transformacao singular acima da camada): um periodo
+		//do mapa e nada mais, para o laco nao varrer o infinito
+		let unbounded = visible.isUnbounded || Double(visible.width) > 1e8 || Double(visible.height) > 1e8
+
 		//coluna + linha escolhe uma faixa horizontal; so as que tocam o
 		//retangulo visivel importam (blocos pendem abaixo, elevacao sobe)
-		let firstDepth = Int(((Double(visible.minY) - th - oy) / halfH).rounded(.down)) + 1
-		let lastDepth = Int(((Double(visible.maxY) + lift - oy) / halfH).rounded(.up)) - 1
+		let firstDepth = unbounded ? 0 : Int(((Double(visible.minY) - th - oy) / halfH).rounded(.down)) + 1
+		let lastDepth = unbounded ? map.columns + map.rows - 2 : Int(((Double(visible.maxY) + lift - oy) / halfH).rounded(.up)) - 1
 
 		var pendingActors: [Int: [SGNode]]?
 		if !layer.actors.isEmpty
@@ -262,8 +357,12 @@ public final class SGIsoProjection: SGTileProjection
 			for depth in firstDepth ... lastDepth
 			{
 				let y = oy + Double(depth) * halfH
-				let firstColumn = Int(((Double(depth) + (Double(visible.minX) - tw - ox) / halfW) / 2).rounded(.down)) + 1
-				let lastColumn = Int(((Double(depth) + (Double(visible.maxX) - ox) / halfW) / 2).rounded(.up)) - 1
+				let firstColumn = unbounded
+					? max(0, depth - (map.rows - 1))
+					: Int(((Double(depth) + (Double(visible.minX) - tw - ox) / halfW) / 2).rounded(.down)) + 1
+				let lastColumn = unbounded
+					? min(map.columns - 1, depth)
+					: Int(((Double(depth) + (Double(visible.maxX) - ox) / halfW) / 2).rounded(.up)) - 1
 
 				if firstColumn <= lastColumn
 				{
