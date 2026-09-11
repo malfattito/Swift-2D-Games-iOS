@@ -69,8 +69,16 @@ final class SmokeTests: XCTestCase
 		XCTAssertTrue(engine.scenes.hasPending)
 
 		awaitLoading(engine)   //as imagens do jogo decodificam fora da thread
-		engine.stepOnce()      //no inicio deste quadro a troca acontece
+
+		//A troca tem um fade de 0,6 s: acontece com a tela coberta, na metade
+		var passos = 0
+		while !(engine.currentLevel is CenaGame) && passos < 60
+		{
+			engine.stepOnce()
+			passos += 1
+		}
 		XCTAssertTrue(engine.currentLevel is CenaGame)
+		XCTAssertGreaterThan(passos, 1, "nao troca antes de cobrir a tela")
 
 		//Varios quadros do jogo depois, o back buffer continua valido
 		for _ in 0 ..< 10 { engine.stepOnce() }

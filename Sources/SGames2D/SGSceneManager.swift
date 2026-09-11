@@ -54,6 +54,15 @@ public final class SGSceneManager
 
 	private var pending: Pending?
 
+	//Transicao em curso: escurece antes da troca e revela depois
+	private enum TransitionPhase { case idle, out, `in` }
+	private var transition = SGSceneTransition.none
+	private var transitionPhase = TransitionPhase.idle
+	private var transitionElapsed = 0.0
+	public private(set) var overlayAlpha = 0.0
+	public var overlayColor: SGColor { return transition.color }
+	public var isTransitioning: Bool { return transitionPhase != .idle }
+
 	//Ha uma troca pedida e ainda nao aplicada (carregando ou pronta)
 	public var hasPending: Bool { return pending != nil }
 
@@ -112,16 +121,44 @@ public final class SGSceneManager
 
 	// ---- trocas ---------------------------------------------------------------
 
-	//Troca a cena corrente (a pilha e esvaziada). Aplicada no proximo quadro.
-	public func switchTo(_ key: SGSceneKey)
+	//Troca a cena corrente (a pilha e esvaziada). Aplicada no proximo quadro,
+	//ou no meio da transicao, se houver uma.
+	public func switchTo(_ key: SGSceneKey, transition: SGSceneTransition = .none)
 	{
-		request(key, .replace)
+		request(key, .replace, transition)
 	}
 
 	//Empilha: a cena corrente pausa e fica por baixo; a camera e salva
-	public func push(_ key: SGSceneKey)
+	public func push(_ key: SGSceneKey, transition: SGSceneTransition = .none)
 	{
-		request(key, .push)
+		request(key, .push, transition)
+	}
+
+	/***********************************************************
+	*Name: update
+	*Description: advances the transition by one step (called by the engine).
+	*Parameters: TimeInterval
+	*Return: none
+	************************************************************/
+	public func update(_ dt: TimeInterval)
+	{
+		let half = transition.duration / 2
+		switch transitionPhase
+		{
+		case .idle:
+			break
+		case .out:
+			transitionElapsed += dt
+			overlayAlpha = half > 0 ? min(1, transitionElapsed / half) : 1
+		case .in:
+			transitionElapsed += dt
+			overlayAlpha = half > 0 ? max(0, 1 - transitionElapsed / half) : 0
+			if overlayAlpha == 0
+			{
+				transitionPhase = .idle
+				transition = .none
+			}
+		}
 	}
 
 	public var canPop: Bool { return !stack.isEmpty }
@@ -149,7 +186,7 @@ public final class SGSceneManager
 		return true
 	}
 
-	private func request(_ key: SGSceneKey, _ mode: Mode)
+	private func request(_ key: SGSceneKey, _ mode: Mode, _ transition: SGSceneTransition)
 	{
 		guard let level = instance(key) else
 		{
@@ -166,6 +203,14 @@ public final class SGSceneManager
 		let p = Pending(key: key, level: level, mode: mode)
 		pending = p
 		startLoading(p)
+
+		if transition != .none
+		{
+			self.transition = transition
+			transitionPhase = .out
+			transitionElapsed = 0
+			overlayAlpha = 0
+		}
 	}
 
 	private func startLoading(_ p: Pending)
@@ -222,7 +267,20 @@ public final class SGSceneManager
 	public func applyPending() -> Bool
 	{
 		guard let p = pending, p.ready, !p.cancelled else { return false }
+
+		//Com transicao, a troca espera a tela ficar coberta (30 passos de 1/60
+		//somam 0,4999...: a tolerancia evita esperar um passo a mais)
+		if transitionPhase == .out && overlayAlpha < 1 - 1e-6
+		{
+			return false
+		}
 		pending = nil
+
+		if transitionPhase == .out
+		{
+			transitionPhase = .in
+			transitionElapsed = 0
+		}
 
 		let leaving = current
 

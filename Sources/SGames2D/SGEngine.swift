@@ -269,6 +269,7 @@ public final class SGEngine
 		}
 
 		services.audio.update(SGTimeManager.getDeltaTime())
+		scenes.update(SGTimeManager.getDeltaTime())
 		level.step(SGTimeManager.getDeltaTime())
 
 		//A cena pediu uma troca: os passos restantes do quadro sao dela ainda
@@ -312,6 +313,12 @@ public final class SGEngine
 		if scenes.isLoading
 		{
 			renderLoadingBar(renderer)
+		}
+
+		//A cobertura da transicao, por cima de tudo (menos das estatisticas)
+		if scenes.overlayAlpha > 0
+		{
+			renderer.drawRect(viewport.visibleRect, .fill(scenes.overlayColor.withAlpha(scenes.overlayAlpha)))
 		}
 
 		if showStats

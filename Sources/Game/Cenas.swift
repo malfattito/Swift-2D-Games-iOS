@@ -41,9 +41,9 @@ func coresDoMapa() -> [SGColorIndex]
 extension SGLevel
 {
 	//Pede a troca de cena pelo nome; acontece no inicio do proximo quadro,
-	//depois da pre-carga da cena de destino
-	func irParaCena(_ cena: Cena)
+	//depois da pre-carga da cena de destino (e da metade da transicao)
+	func irParaCena(_ cena: Cena, transition: SGSceneTransition = .none)
 	{
-		gameManager?.scenes.switchTo(cena.key)
+		gameManager?.scenes.switchTo(cena.key, transition: transition)
 	}
 }

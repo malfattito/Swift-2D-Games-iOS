@@ -52,6 +52,9 @@ project.yml            XcodeGen: gera o app iOS (o SwiftPM não faz .app iOS)
 
 ## Build
 
+**Apps (Xcode, XcodeGen):** `Games2D` (iOS), `Games2DTV` (Apple TV) e
+`Games2DMac` (Mac) no mesmo projeto, sobre os mesmos módulos.
+
 **App iOS (Xcode):**
 ```sh
 xcodegen generate

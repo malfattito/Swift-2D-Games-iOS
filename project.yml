@@ -1,12 +1,16 @@
-# Especificacao XcodeGen do app iOS. Gera o .xcodeproj com:
+# Especificacao XcodeGen dos apps. Gera o .xcodeproj com:
 #   xcodegen generate
-# O SwiftPM (Package.swift) compila o codigo compartilhado no macOS; este projeto
-# produz o aplicativo iOS de verdade (UIKit), que o SwiftPM nao faz.
+# O SwiftPM (Package.swift) compila e testa o codigo compartilhado no macOS;
+# este projeto produz os aplicativos de verdade: iOS (Games2D), tvOS
+# (Games2DTV) e macOS (Games2DMac), todos sobre os mesmos modulos SGames2D
+# (core), SGames2DHost (host Apple) e Game (cenas).
 name: 2D-Games-Swift-iOS
 options:
   bundleIdPrefix: com.silvanomalfatti.sgames2d
   deploymentTarget:
     iOS: "15.0"
+    tvOS: "15.0"
+    macOS: "13.0"
   createIntermediateGroups: true
 
 settings:
@@ -15,52 +19,125 @@ settings:
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
 
-targets:
-  # O motor (core portavel), como biblioteca estatica: linka direto no app
-  SGames2D:
+targetTemplates:
+  # O motor (core portavel), como biblioteca estatica
+  CoreLib:
     type: library.static
-    platform: iOS
     sources:
       - Sources/SGames2D
-
-  # O host Apple (UIView/CALayer/gestos, sessao de audio, CoreMotion)
-  SGames2DHost:
+  # O host Apple (UIKit/AppKit, Metal, GameController, CoreMotion, audio)
+  HostLib:
     type: library.static
-    platform: iOS
     sources:
       - Sources/SGames2DHost
-    dependencies:
-      - target: SGames2D
-
-  # O jogo, como aplicativo iOS. main.swift nao existe: a entrada e o
-  # @main AppDelegate. As cenas (Sources/Game) e o app (Sources/AppiOS) compilam
-  # juntos no modulo do app; os recursos entram como referencias de pasta.
-  Games2D:
+  # O jogo: cenas + recursos como referencias de pasta
+  GameApp:
     type: application
-    platform: iOS
     sources:
       - path: Sources/Game
         excludes:
           - Resources
-      - path: Sources/AppiOS
       - path: Sources/Game/Resources/Images
         type: folder
         buildPhase: resources
       - path: Sources/Game/Resources/Sounds
         type: folder
         buildPhase: resources
-    dependencies:
-      - target: SGames2D
-      - target: SGames2DHost
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
-        PRODUCT_NAME: Games2D
         CODE_SIGN_STYLE: Automatic
+
+targets:
+  SGames2D_iOS:
+    templates: [CoreLib]
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_NAME: SGames2D
+  SGames2DHost_iOS:
+    templates: [HostLib]
+    platform: iOS
+    dependencies:
+      - target: SGames2D_iOS
+    settings:
+      base:
+        PRODUCT_NAME: SGames2DHost
+
+  SGames2D_tvOS:
+    templates: [CoreLib]
+    platform: tvOS
+    settings:
+      base:
+        PRODUCT_NAME: SGames2D
+  SGames2DHost_tvOS:
+    templates: [HostLib]
+    platform: tvOS
+    dependencies:
+      - target: SGames2D_tvOS
+    settings:
+      base:
+        PRODUCT_NAME: SGames2DHost
+
+  SGames2D_macOS:
+    templates: [CoreLib]
+    platform: macOS
+    settings:
+      base:
+        PRODUCT_NAME: SGames2D
+  SGames2DHost_macOS:
+    templates: [HostLib]
+    platform: macOS
+    dependencies:
+      - target: SGames2D_macOS
+    settings:
+      base:
+        PRODUCT_NAME: SGames2DHost
+
+  # iPhone/iPad: tela cheia em paisagem, sem storyboard
+  Games2D:
+    templates: [GameApp]
+    platform: iOS
+    sources:
+      - path: Sources/AppiOS
+    dependencies:
+      - target: SGames2D_iOS
+      - target: SGames2DHost_iOS
+    settings:
+      base:
+        PRODUCT_NAME: Games2D
         TARGETED_DEVICE_FAMILY: "1,2"
-        # Tela cheia sem storyboard: launch screen gerada, paisagem, sem status bar
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UIStatusBarHidden: "YES"
         INFOPLIST_KEY_UIRequiresFullScreen: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+
+  # Apple TV: Siri Remote/controle pelo GameController, foco nos menus
+  Games2DTV:
+    templates: [GameApp]
+    platform: tvOS
+    sources:
+      - path: Sources/AppiOS
+    dependencies:
+      - target: SGames2D_tvOS
+      - target: SGames2DHost_tvOS
+    settings:
+      base:
+        PRODUCT_NAME: Games2DTV
+        TARGETED_DEVICE_FAMILY: "3"
+
+  # Mac: janela AppKit, teclado e mouse
+  Games2DMac:
+    templates: [GameApp]
+    platform: macOS
+    sources:
+      - path: Sources/AppMac
+    dependencies:
+      - target: SGames2D_macOS
+      - target: SGames2DHost_macOS
+    settings:
+      base:
+        PRODUCT_NAME: Games2DMac
+        INFOPLIST_KEY_NSPrincipalClass: NSApplication
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games

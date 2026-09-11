@@ -36,3 +36,14 @@ jobs:
           xcodebuild -project 2D-Games-Swift-iOS.xcodeproj -scheme Games2D \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -30
+
+      - name: App macOS
+        run: |
+          xcodebuild -project 2D-Games-Swift-iOS.xcodeproj -scheme Games2DMac \
+            -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build | tail -30
+
+      - name: Compilacao tvOS (SwiftPM contra o SDK de aparelho)
+        run: |
+          SDK=$(xcrun --sdk appletvos --show-sdk-path)
+          swift build -Xswiftc -sdk -Xswiftc "$SDK" -Xswiftc -target -Xswiftc arm64-apple-tvos15.0 \
+            --scratch-path .build-tvos

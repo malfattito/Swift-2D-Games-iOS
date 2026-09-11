@@ -69,6 +69,25 @@ empilha a transformação interpolada por `renderer.interpolation`
 `SGAnimationController`. Com interpolação, o motor desenha a cada quadro da
 tela: lógica a 30 Hz, movimento a 60 ou 120 fps.
 
+## Hosts (Fase 9)
+
+```
+SGGameHost (iOS/tvOS)        SGGameHostMac (macOS)
+  SGSurfaceView (UIKit)        SGSurfaceViewMac (AppKit, flipped)
+  toque/gestos → SGTouchScreen mouse → SGTouchScreen, teclado → SGInputState
+  SGDisplayLinkDriver          SGDisplayLinkDriver (Timer 60 Hz)
+  SGMotionDriver + SGTilt      —
+  SGGameControllerDriver       SGGameControllerDriver
+  SGUIKitHaptics               —
+  SGAudioSession               —
+  tvOS: safeAreaFraction 0.05, hasTouch = false
+SGGameView (SwiftUI) → container → host no primeiro layout
+```
+
+Transições: `SGSceneManager` mantém `overlayAlpha`; `update(dt)` a avança,
+`applyPending` espera a cobertura total, e o motor desenha o retângulo da
+cor da transição depois do HUD.
+
 ## Metal (Fase 8)
 
 ```

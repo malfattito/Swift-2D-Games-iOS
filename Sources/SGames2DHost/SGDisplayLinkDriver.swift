@@ -36,6 +36,14 @@ public final class SGDisplayLinkDriver
 	private var lastTimestamp: CFTimeInterval = 0
 	#endif
 
+	#if os(macOS)
+	//No macOS 13 nao ha CADisplayLink de view: um Timer no run loop principal
+	//a 60 Hz (o passo fixo do motor absorve o jitter)
+	private var timer: Timer?
+	private var lastTime: TimeInterval = 0
+	public var timerFrameRate: Double = 60
+	#endif
+
 	public init(engine: SGEngine)
 	{
 		self.engine = engine
@@ -72,6 +80,22 @@ public final class SGDisplayLinkDriver
 		link.add(to: .main, forMode: .common)
 		self.link = link
 		#endif
+
+		#if os(macOS)
+		guard timer == nil else { return }
+		lastTime = 0
+		let t = Timer(timeInterval: 1.0 / max(1, timerFrameRate), repeats: true)
+		{
+			[weak self] _ in
+			guard let self = self else { return }
+			let now = ProcessInfo.processInfo.systemUptime
+			let delta = self.lastTime == 0 ? 1.0 / self.timerFrameRate : now - self.lastTime
+			self.lastTime = now
+			self.engine?.tick(delta)
+		}
+		RunLoop.main.add(t, forMode: .common)
+		timer = t
+		#endif
 	}
 
 	public func stop()
@@ -80,6 +104,12 @@ public final class SGDisplayLinkDriver
 		link?.invalidate()
 		link = nil
 		lastTimestamp = 0
+		#endif
+
+		#if os(macOS)
+		timer?.invalidate()
+		timer = nil
+		lastTime = 0
 		#endif
 	}
 

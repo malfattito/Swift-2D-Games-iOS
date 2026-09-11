@@ -4,3 +4,4 @@
 .swiftpm/
 DerivedData/
 .claude/settings.local.json
+.build-tvos/

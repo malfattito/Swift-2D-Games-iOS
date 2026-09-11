@@ -3,6 +3,30 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 2.0.0 — Fase 9: Apple TV, Mac, SwiftUI e transições
+
+- `SGSceneTransition.fade(duration:color:)` em `switchTo`/`push`: escurece na
+  primeira metade (a cena velha segue), troca com a tela coberta depois da
+  pré-carga, revela na segunda. O motor desenha a cobertura no HUD. O menu
+  entra no jogo em fade.
+- `SGGameHost` (iOS/tvOS): a ligação inteira num objeto reutilizável (motor,
+  viewport e zona segura, Metal ou CoreGraphics, display link, sensores,
+  controles, háptica, sessão de áudio, ciclo de vida, aviso de memória). O
+  `GameViewController` vira um invólucro fino.
+- **tvOS**: `SGSurfaceView` compila para tvOS (sem pinça); no host, zona
+  segura de 5% e `hasTouch = false`; Siri Remote pelo `GameController`
+  (direcional + selecionar = foco e confirmar no menu). Alvo `Games2DTV`.
+- **macOS**: `SGSurfaceViewMac` (NSView y-para-baixo, CALayer ou CAMetalLayer,
+  mouse como ponteiro, teclado em `SGInputKey`: setas, WASD, espaço, enter,
+  ESC, tab), `SGGameHostMac` (loop por Timer a 60 Hz, controles físicos,
+  pausa ao esconder o app) e o app `Games2DMac` em `Sources/AppMac`. Absorve
+  o que o repositório desktop fazia.
+- `SGGameView` (SwiftUI, `UIViewRepresentable`/`NSViewRepresentable`) e os
+  containers que sobem o host no primeiro layout com tamanho válido.
+- `project.yml` com bibliotecas por plataforma (iOS, tvOS, macOS) e três apps.
+- `PlatformTests`: fade (linha do tempo, cobertura desenhada, sem transição),
+  superfície Mac (teclas e mouse), host Mac sem janela. 124 testes.
+
 ## 1.9.0 — Fase 8: backend Metal
 
 - `SGMetalRenderer` (módulo host) implementa `SGRenderer` na GPU: vértices em

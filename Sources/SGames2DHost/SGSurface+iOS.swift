@@ -14,7 +14,7 @@
 *Author: Silvano Malfatti
 ************************************************************************/
 
-#if os(iOS)
+#if os(iOS) || os(tvOS)
 import Metal
 import QuartzCore
 import SGames2D
@@ -52,7 +52,9 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		super.init(frame: frame)
 
 		backgroundColor = .black
+		#if os(iOS)
 		isMultipleTouchEnabled = true
+		#endif
 		isUserInteractionEnabled = true
 
 		displayLayer.magnificationFilter = .nearest
@@ -181,7 +183,9 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		tap.delaysTouchesEnded = false
 
 		let twoFinger = UITapGestureRecognizer(target: self, action: #selector(handleTwoFingerTap(_:)))
+		#if os(iOS)
 		twoFinger.numberOfTouchesRequired = 2
+		#endif
 		twoFinger.cancelsTouchesInView = false
 
 		let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
@@ -190,10 +194,14 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
 		pan.cancelsTouchesInView = false
 
+		var recognizers: [UIGestureRecognizer] = [tap, twoFinger, longPress, pan]
+		#if os(iOS)
 		let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
 		pinch.cancelsTouchesInView = false
+		recognizers.append(pinch)
+		#endif
 
-		for recognizer in [tap, twoFinger, longPress, pan, pinch] as [UIGestureRecognizer]
+		for recognizer in recognizers
 		{
 			recognizer.delegate = self
 			addGestureRecognizer(recognizer)
@@ -236,12 +244,14 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		                    Double(t.x), Double(t.y), active: active)
 	}
 
+	#if os(iOS)
 	@objc private func handlePinch(_ g: UIPinchGestureRecognizer)
 	{
 		guard g.state == .changed else { return }
 		touchScreen?.onPinch(Double(g.scale))
 		g.scale = 1   //fator incremental por chamada
 	}
+	#endif
 
 	// ---- toque cru: posicao + dedo pressionado, e cada dedo por id ----------
 

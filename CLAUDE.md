@@ -96,6 +96,12 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 - Colisão e física: `SGAabb`, `SGCircle`, `SGUniformGrid`, `SGRigidBody`,
   `SGPlatformerBody`; IA: `SGGridPathfinder`; `SGParticleEmitter`,
   `SGObjectPool`, `SGEventBus`, `SGTiledMapLoader`.
+- **Plataformas (Fase 9):** os apps são `Games2D` (iOS), `Games2DTV` (tvOS)
+  e `Games2DMac` (macOS) no `project.yml`, sobre os mesmos módulos. A ligação
+  do motor ao host vive em `SGGameHost` (iOS/tvOS) e `SGGameHostMac`;
+  `SGGameView` embute em SwiftUI. Builds: `-scheme Games2DTV -sdk
+  appletvsimulator`, `-scheme Games2DMac` (macOS). Transição de cena:
+  `irParaCena(.game, transition: .fade(duration: 0.6))`.
 - **Metal (Fase 8):** `SGMetalRenderer` (host) é o renderer padrão no app
   quando há GPU; `SG_RENDERER=cg` no ambiente força o CoreGraphics. Os dois
   implementam `SGRenderer` com a mesma `SGRenderStack`, então cull, goldens e

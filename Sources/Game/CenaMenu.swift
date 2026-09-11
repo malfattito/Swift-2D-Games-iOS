@@ -71,7 +71,7 @@ final class CenaMenu: SGLevel
 
 		switch index
 		{
-		case 0: irParaCena(.game)
+		case 0: irParaCena(.game, transition: .fade(duration: 0.6))
 		case 1: irParaCena(.controles)
 		case 2: irParaCena(.creditos)
 		default: gameManager?.quit()
