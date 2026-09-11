@@ -12,10 +12,9 @@ public enum SGSoundManager
 	private static var soundEffects: [SGSoundEffect] = []
 	private static var musics: [SGMusic] = []
 
-	//As listas sao montadas pela thread do laco (troca de cena) e percorridas
-	//tambem pela thread principal (interrupcao da sessao de audio), dai o lock.
 	//pauseDepth deixa pauseAll/resumeAll aninharem: pausa do app + interrupcao.
-	private static let lock = NSLock()
+	//Tudo roda na thread principal (motor, cenas e a notificacao de
+	//interrupcao), entao nao ha lock.
 	private static var pauseDepth = 0
 
 	/***********************************************************
@@ -32,8 +31,6 @@ public enum SGSoundManager
 			//Efeito mudo em vez de nil: a cena que chamar play() nao quebra
 			return SGSoundEffect(nil)
 		}
-
-		lock.lock(); defer { lock.unlock() }
 
 		for sound in soundEffects where sound.getSoundName() == url.path
 		{
@@ -59,8 +56,6 @@ public enum SGSoundManager
 			return SGSoundEffect(nil)
 		}
 
-		lock.lock(); defer { lock.unlock() }
-
 		for sound in soundEffects where sound.getSoundName() == url.path
 		{
 			return sound
@@ -85,8 +80,6 @@ public enum SGSoundManager
 			return nil
 		}
 
-		lock.lock(); defer { lock.unlock() }
-
 		for music in musics where music.getMusicName() == url.path
 		{
 			return music
@@ -103,8 +96,6 @@ public enum SGSoundManager
 
 	public static func free()
 	{
-		lock.lock(); defer { lock.unlock() }
-
 		for music in musics { music.stop() }
 		musics.removeAll()
 
@@ -124,8 +115,6 @@ public enum SGSoundManager
 	************************************************************/
 	public static func pauseAll()
 	{
-		lock.lock(); defer { lock.unlock() }
-
 		pauseDepth += 1
 		if pauseDepth > 1 { return }
 
@@ -135,8 +124,6 @@ public enum SGSoundManager
 
 	public static func resumeAll(resumePlayback: Bool = true)
 	{
-		lock.lock(); defer { lock.unlock() }
-
 		guard pauseDepth > 0 else { return }
 		pauseDepth -= 1
 		if pauseDepth > 0 { return }

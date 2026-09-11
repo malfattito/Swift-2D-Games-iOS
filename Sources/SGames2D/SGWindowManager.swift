@@ -42,18 +42,16 @@ public final class SGWindowManager
 	//(touchScreen) diretamente na superficie.
 	public weak var surface: SGRenderSurface?
 
-	//Ultimo quadro pronto, entregue pela thread do jogo e lido na thread principal
+	//Ultimo quadro pronto (lido pelos testes e pelo savePNG)
 	private var latestImage: CGImage?
-	private let imageLock = NSLock()
 
 	//Fontes do drawString cacheadas por (nome, tamanho): CTFontCreateWithName por
-	//chamada aloca a cada quadro no HUD. So a thread do laco chama drawString.
+	//chamada aloca a cada quadro no HUD
 	private var fontCache: [String: CTFont] = [:]
 
-	//Resolucao pedida pela superficie (thread principal) e ainda nao aplicada. O
-	//back buffer so pode ser trocado pela thread do laco, entre dois quadros.
+	//Resolucao pedida pela superficie e ainda nao aplicada: o back buffer so e
+	//trocado no inicio do quadro, nunca no meio de um
 	private var pendingSize: (width: Int, height: Int)?
-	private let sizeLock = NSLock()
 
 	/***********************************************************
 	*Name: SGWindowManager
@@ -114,18 +112,16 @@ public final class SGWindowManager
 
 	/***********************************************************
 	*Name: requestResolution
-	*Description: asks for a new back buffer size from another thread (the
-	*             surface, on the main thread, reporting its own size). The swap
-	*             itself happens in applyPendingResolution, between two frames,
-	*             because the loop thread draws into the context.
+	*Description: asks for a new back buffer size (the surface reporting its
+	*             own size on layout). The swap itself happens in
+	*             applyPendingResolution, at the start of the next frame, so
+	*             a scene never sees the size change in the middle of a frame.
 	*Parameters: Int, Int
 	*Return: none
 	************************************************************/
 	public func requestResolution(_ width: Int, _ height: Int)
 	{
-		sizeLock.lock()
 		pendingSize = (width, height)
-		sizeLock.unlock()
 	}
 
 	/***********************************************************
@@ -139,10 +135,8 @@ public final class SGWindowManager
 	@discardableResult
 	public func applyPendingResolution() -> Bool
 	{
-		sizeLock.lock()
 		let pending = pendingSize
 		pendingSize = nil
-		sizeLock.unlock()
 
 		guard let size = pending, size.width > 0, size.height > 0,
 		      size.width != width || size.height != height
@@ -185,22 +179,18 @@ public final class SGWindowManager
 	{
 		let snapshot = context.makeImage()
 		context.restoreGState()
-
-		imageLock.lock()
 		latestImage = snapshot
-		imageLock.unlock()
 
 		if offscreen
 		{
 			return
 		}
 
-		//A superficie so publica na thread principal
+		//O motor roda na thread principal (CADisplayLink), a mesma da
+		//superficie: entrega direta, sem despacho
 		if let snapshot = snapshot
 		{
-			DispatchQueue.main.async { [weak self] in
-				self?.surface?.present(snapshot)
-			}
+			surface?.present(snapshot)
 		}
 	}
 
@@ -212,10 +202,7 @@ public final class SGWindowManager
 	************************************************************/
 	public func currentImage() -> CGImage?
 	{
-		imageLock.lock()
-		let image = latestImage
-		imageLock.unlock()
-		return image
+		return latestImage
 	}
 
 	/***********************************************************

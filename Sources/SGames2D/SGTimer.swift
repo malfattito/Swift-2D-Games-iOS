@@ -12,7 +12,8 @@ public final class SGTimer
 {
 	//Class attributes
 	private var endTime: Int64
-	private var currentTime: Int64
+	//Acumulado em ms com fracao: o passo fixo de 1/60 s sao 16,67 ms
+	private var currentTime: Double
 
 	/***********************************************************
 	*Name: SGTimer
@@ -34,7 +35,7 @@ public final class SGTimer
 	******************************************/
 	public func update()
 	{
-		currentTime += SGTimeManager.getCurrentFrameTime()
+		currentTime += SGTimeManager.getCurrentFrameMilliseconds()
 	}
 
 	/*******************************************
@@ -45,7 +46,7 @@ public final class SGTimer
 	******************************************/
 	public func isTimeEnded() -> Bool
 	{
-		return currentTime >= endTime
+		return currentTime >= Double(endTime)
 	}
 
 	/*******************************************
@@ -74,7 +75,7 @@ public final class SGTimer
 			return
 		}
 
-		currentTime -= endTime
+		currentTime -= Double(endTime)
 
 		if currentTime < 0
 		{
@@ -94,6 +95,13 @@ public final class SGTimer
 		endTime = newTime
 	}
 
-	public func getCurrentTime() -> Int64 { return currentTime }
+	public func getCurrentTime() -> Int64 { return Int64(currentTime) }
+
+	//Fracao decorrida do intervalo, em [0, 1]
+	public func getProgress() -> Double
+	{
+		guard endTime > 0 else { return 1 }
+		return min(1, max(0, currentTime / Double(endTime)))
+	}
 	public func getEndTime() -> Int64 { return endTime }
 }

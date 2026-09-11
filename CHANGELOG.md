@@ -3,6 +3,34 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.3.0 — Fase 2: laço de passo fixo numa só thread
+
+- `SGEngine` sem thread própria: o host chama `tick(dt)` por quadro da tela.
+  `SGGameLoop` (acumulador, `fixedDeltaTime` padrão 1/60, `maxUpdatesPerFrame`
+  5, `alpha`) converte o tempo real em passos fixos; salto máximo de 0,25 s.
+  Desenha uma vez por quadro com passo; uma cena recém-trocada interrompe
+  os passos restantes e só aparece no quadro seguinte.
+- `SGDisplayLinkDriver` (host): `CADisplayLink` na thread principal com
+  `preferredFrameRateRange` 30…120; para e retoma com o app.
+- Bordas de toque por passo: `SGTouchScreen.beginFrame()` no primeiro passo
+  do quadro, `beginStep()` nos seguintes; um toque é visto uma vez a 30, 60
+  ou 120 Hz.
+- `SGClock` (`SGSystemClock`, `SGManualClock`); `SGTimeManager` deixa de ler
+  o relógio: `beginStep` fixa o dt dos timers no passo × `timeScale`, e expõe
+  `elapsed`, `stepCount`, `frameCount`, `getDeltaTime()`. `SGTimer` acumula
+  em ms com fração (1/60 s = 16,67 ms; truncar a 16 atrasaria 4%) e ganha
+  `getProgress()`.
+- `SGScheduler` (`after`, `every`, cancelamento de dentro do callback, catch-up)
+  em cada `SGLevel`, avançado antes de `execute()` e limpo em `free()`.
+- Locks removidos do core (`SGTouchScreen`, sensores, `SGWindowManager`,
+  `SGSoundManager`); `presentFrame` entrega à superfície diretamente.
+- `GameEntry` fixa `fixedDeltaTime = 1/30` para o jogo do avião, calibrado por
+  quadro de 33 ms; sobe para 1/60 quando as cenas usarem velocidades por
+  segundo (Fase 4).
+- Overlay `SG_STATS` mostra fps, passos por segundo e pico contra o passo.
+- `LoopTests`: acumulador, teto, troca de cena, mesma distância a 30/60/120 Hz,
+  toque visto uma vez, pausa, tempo de jogo, agendador. 30 testes no total.
+
 ## 1.2.0 — Fase 1: fundação de engenharia
 
 - Pacote em três camadas com regra de dependência: `SGames2D` (core portável),

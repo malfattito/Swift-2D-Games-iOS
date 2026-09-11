@@ -18,6 +18,10 @@ open class SGLevel
 	public var vetTexts: [SGFont] = []
 	public weak var gameManager: SGEngine?
 
+	//Agendador da cena: after/every em tempo de jogo, avancado a cada passo
+	//fixo antes de execute(); limpo em free()
+	public let scheduler = SGScheduler()
+
 	public init() {}
 
 	public func setGameManager(_ manager: SGEngine)
@@ -260,6 +264,7 @@ open class SGLevel
 	************************************************************/
 	open func free()
 	{
+		scheduler.cancelAll()
 		vetSprites.removeAll()
 
 		for layer in vetLayers { layer.free() }

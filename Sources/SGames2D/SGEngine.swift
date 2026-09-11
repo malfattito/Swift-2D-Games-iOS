@@ -8,15 +8,14 @@
 import CoreGraphics
 import Foundation
 
-// Motor. Igual ao JGEngine: roda o laco do jogo na sua propria thread, a
-// FRAME_TIME de 33 ms (~30 FPS), descontando o tempo de processamento do
-// quadro do tempo de sono. Cada update() chama, nesta ordem, execute() (logica
-// da cena), update() (sprites), clearBackBuffer() e render().
+// Motor. Desde a Fase 2 nao ha thread propria: o HOST chama tick(dt) uma vez
+// por quadro da tela (no iOS, um CADisplayLink na thread principal; nos testes,
+// stepOnce()). O tick transforma o tempo real em passos LOGICOS de tamanho fixo
+// (SGGameLoop): cada passo faz scheduler -> execute() -> update() dos sprites;
+// se ao menos um passo rodou, o quadro e desenhado (clearBackBuffer, render,
+// presentFrame). Tudo na mesma thread: sem locks no core.
 public final class SGEngine
 {
-	//Constants of the class
-	private let FRAME_TIME: Double = 33
-
 	//Class attributes
 	public var windowManager: SGWindowManager?
 	//Entrada iOS-nativa: tela de toque/gestos e sensores de movimento
@@ -25,40 +24,55 @@ public final class SGEngine
 	public let gyroscope = SGGyroscope()
 	public var currentLevel: SGLevel?
 	private var vetLevels: [SGLevel] = []
-	private var executing = true
-	private var thread: Thread?
-	//Indice da cena inicial, montada pela PROPRIA thread do laco em run(): toda
-	//construcao de cena (imagens, sons, caches estaticos) fica numa unica thread
-	private var startIndex = 0
 
-	//Pausa pedida pelo host (thread principal: app em segundo plano) e honrada
-	//pela thread do laco entre dois quadros
-	private let pauseLock = NSCondition()
-	private var pauseRequested = false
+	//Laco de passo fixo e relogio (o relogio so mede o trabalho do quadro; o
+	//dt vem do host)
+	public let loop = SGGameLoop()
+	public var clock: SGClock = SGSystemClock()
+
+	//Salto maximo de tempo aceito num quadro (volta do segundo plano, breakpoint)
+	public var maxFrameDelta: TimeInterval = 0.25
+
+	public private(set) var isRunning = false
 	public private(set) var isPaused = false
 
 	//Medidor de tempo de quadro, ligado por SG_STATS=1 no ambiente (ou por
-	//showStats em tempo de execucao). Mede o trabalho por quadro para conferir
-	//uma maquina fraca contra o orcamento de 33 ms.
+	//showStats em tempo de execucao). Mede o trabalho por quadro contra o
+	//orcamento de um passo.
 	public var showStats = false
-	private var lastWorkNanos: UInt64 = 0
-	private var maxWorkNanos: UInt64 = 0
-	private var peakWorkNanos: UInt64 = 0
+	private var lastWorkMs = 0.0
+	private var maxWorkMs = 0.0
+	private var peakWorkMs = 0.0
 	private var framesThisSecond = 0
+	private var stepsThisSecond = 0
 	private var currentFps = 0
-	private var statsWindowStart: UInt64 = 0
+	private var currentSteps = 0
+	private var statsWindowStart = 0.0
 
 	/***********************************************************
 	*Name: SGEngine
-	*Description: constructor. Offscreen skips the window (headless render).
+	*Description: constructor. Offscreen skips the surface (headless render).
 	*Parameters: Int, Int, Bool
 	*Return: None
 	************************************************************/
 	public init(width: Int = 800, height: Int = 600, offscreen: Bool = false)
 	{
 		windowManager = SGWindowManager(width: width, height: height, offscreen: offscreen)
+		SGTimeManager.fixedDeltaTime = loop.fixedDeltaTime
 
 		showStats = ProcessInfo.processInfo.environment["SG_STATS"] == "1"
+	}
+
+	//Tamanho do passo logico, em segundos (padrao 1/60). O jogo do aviao usa
+	//1/30, porque suas cenas foram calibradas por quadro de 33 ms.
+	public var fixedDeltaTime: TimeInterval
+	{
+		get { return loop.fixedDeltaTime }
+		set
+		{
+			loop.fixedDeltaTime = newValue
+			SGTimeManager.fixedDeltaTime = loop.fixedDeltaTime
+		}
 	}
 
 	/***********************************************************
@@ -92,273 +106,171 @@ public final class SGEngine
 		currentLevel?.initScene()
 
 		SGTimeManager.restart()
+		loop.reset()
 		touchScreen.reset()
 	}
 
 	/***********************************************************
 	*Name: start
-	*Description: starts the engine execution (windowed), at a given level index
+	*Description: mounts the first scene and marks the engine running. The
+	*             host then drives it with tick(dt) once per display frame
+	*             (SGDisplayLinkDriver on iOS). Nothing is spawned here.
 	*Parameters: Int
 	*Return: none
 	************************************************************/
 	public func start(at index: Int = 0)
 	{
-		//A cena inicial e montada em run(), ja na thread do laco, para que os
-		//caches estaticos (imagens, sons, relogio, fontes) nunca sejam tocados
-		//pela thread principal e pela do laco ao mesmo tempo
-		startIndex = index
+		if currentLevel == nil && !vetLevels.isEmpty
+		{
+			setCurrentLevel(index)
+		}
 
-		//A superficie (NSView/UIView) e criada e ligada pelo app antes do start;
-		//o motor so monta a cena e sobe o laco
-
-		let loopThread = Thread { [weak self] in self?.run() }
-		loopThread.name = "SGEngine.loop"
-		loopThread.stackSize = 1 << 20
-		thread = loopThread
-		loopThread.start()
+		isRunning = true
+		statsWindowStart = clock.now()
 	}
 
 	/***********************************************************
-	*Name: run
-	*Description: the game loop, on its own thread
-	*Parameters: none
-	*Return: none
-	************************************************************/
-	private func run()
-	{
-		if !vetLevels.isEmpty
-		{
-			setCurrentLevel(startIndex)
-		}
-
-		SGTimeManager.restart()
-		statsWindowStart = DispatchTime.now().uptimeNanoseconds
-
-		while executing
-		{
-			waitWhilePaused()
-
-			if !executing
-			{
-				break
-			}
-
-			let frameStart = DispatchTime.now().uptimeNanoseconds
-
-			//So publica um quadro que foi de fato desenhado: quando a cena acabou
-			//de trocar (ou nao ha cena) o back buffer nao foi limpo nem desenhado,
-			//e apresentar faria um restoreGState sem o saveGState correspondente
-			if update()
-			{
-				windowManager?.presentFrame()
-			}
-
-			recordFrame(DispatchTime.now().uptimeNanoseconds &- frameStart)
-			sleepRemainder(frameStart)
-		}
-	}
-
-	/***********************************************************
-	*Name: pause / resume
-	*Description: the host asks the loop to stop between two frames (the app
-	*             went to the background) and to go on later. Audio is paused
-	*             and resumed by the loop thread itself, so the sound managers
-	*             are still touched by a single thread. Pending touch edges are
-	*             dropped on resume so a tap made while paused does not fire.
-	*Parameters: none
-	*Return: none
-	************************************************************/
-	public func pause()
-	{
-		pauseLock.lock()
-		pauseRequested = true
-		pauseLock.unlock()
-	}
-
-	public func resume()
-	{
-		pauseLock.lock()
-		pauseRequested = false
-		pauseLock.broadcast()
-		pauseLock.unlock()
-	}
-
-	private func waitWhilePaused()
-	{
-		pauseLock.lock()
-
-		guard pauseRequested else
-		{
-			pauseLock.unlock()
-			return
-		}
-
-		isPaused = true
-		SGSoundManager.pauseAll()
-
-		while pauseRequested && executing
-		{
-			pauseLock.wait()
-		}
-
-		isPaused = false
-		pauseLock.unlock()
-
-		SGSoundManager.resumeAll()
-		//O tempo parado nao vira um salto nos temporizadores nem um toque antigo
-		SGTimeManager.restart()
-		touchScreen.reset()
-	}
-
-	/***********************************************************
-	*Name: update
-	*Description: one frame of scene logic and drawing
-	*Parameters: none
-	*Return: none
+	*Name: tick
+	*Description: one display frame. Turns the elapsed real time into fixed
+	*             logic steps and draws once if any step ran. Input edges are
+	*             promoted on the first step only, so a tap is seen exactly
+	*             once whatever the display rate; a frame with zero steps
+	*             keeps them for the next frame that steps.
+	*Parameters: TimeInterval (seconds since the previous tick)
+	*Return: Int (logic steps run)
 	************************************************************/
 	@discardableResult
-	private func update() -> Bool
+	public func tick(_ frameDelta: TimeInterval) -> Int
 	{
+		guard isRunning, !isPaused else
+		{
+			return 0
+		}
+
+		let workStart = clock.now()
+		let delta = min(maxFrameDelta, max(0, frameDelta))
+
 		//A SUPERFICIE MANDA O TAMANHO DELA (no iOS, a tela inteira). A TROCA DO
 		//BACK BUFFER ACONTECE AQUI, ENTRE DOIS QUADROS, NUNCA NO MEIO DE UM
 		windowManager?.applyPendingResolution()
+		SGTimeManager.beginFrame()
 
-		SGTimeManager.update()
-		touchScreen.beginFrame()
+		let levelAtStart = currentLevel
+		var firstStep = true
+		let steps = loop.advance(delta)
+		{
+			let keepGoing = self.step(firstOfFrame: firstStep)
+			firstStep = false
+			return keepGoing
+		}
 
+		//Desenha so se a logica andou e a cena e a mesma do inicio do quadro:
+		//uma cena recem-trocada so aparece no proximo quadro, ja montada
+		if steps > 0 && currentLevel != nil && currentLevel === levelAtStart
+		{
+			render()
+			windowManager?.presentFrame()
+		}
+
+		recordFrame(workMs: (clock.now() - workStart) * 1000.0, steps: steps)
+		return steps
+	}
+
+	/***********************************************************
+	*Name: step
+	*Description: one fixed logic step: scheduler, scene logic, sprites.
+	*Parameters: Bool (first step of this frame: input edges are promoted)
+	*Return: Bool (false when the scene switched: stop this frame's steps)
+	************************************************************/
+	private func step(firstOfFrame: Bool) -> Bool
+	{
 		guard let level = currentLevel else
 		{
 			return false
 		}
 
+		SGTimeManager.beginStep(loop.fixedDeltaTime)
+
+		if firstOfFrame
+		{
+			touchScreen.beginFrame()
+		}
+		else
+		{
+			touchScreen.beginStep()
+		}
+
+		level.scheduler.update(SGTimeManager.getDeltaTime())
 		level.execute()
 
-		//A logica da cena pode ter trocado o nivel corrente. Nesse caso o novo
-		//so sera desenhado no proximo quadro.
+		//A logica da cena pode ter trocado o nivel corrente
 		if level !== currentLevel
 		{
 			return false
 		}
 
 		level.update()
+		return true
+	}
 
-		windowManager?.clearBackBuffer()
+	private func render()
+	{
+		guard let level = currentLevel, let window = windowManager else { return }
+
+		window.clearBackBuffer()
 		level.render()
 
 		if showStats
 		{
 			renderStats()
 		}
-
-		return true
-	}
-
-	/***********************************************************
-	*Name: recordFrame
-	*Description: feeds the frame-time meter: the last frame's work time and,
-	*             over a rolling one second window, the achieved frame count and
-	*             the worst frame, so a spike over the 33 ms budget is visible.
-	*Parameters: UInt64 (work time of the frame, nanoseconds)
-	*Return: none
-	************************************************************/
-	private func recordFrame(_ workNanos: UInt64)
-	{
-		lastWorkNanos = workNanos
-
-		if workNanos > maxWorkNanos
-		{
-			maxWorkNanos = workNanos
-		}
-
-		framesThisSecond += 1
-
-		let now = DispatchTime.now().uptimeNanoseconds
-
-		if now &- statsWindowStart >= 1_000_000_000
-		{
-			currentFps = framesThisSecond
-			peakWorkNanos = maxWorkNanos
-			framesThisSecond = 0
-			maxWorkNanos = 0
-			statsWindowStart = now
-		}
-	}
-
-	/***********************************************************
-	*Name: renderStats
-	*Description: draws the frame-time meter over the finished frame. Green while
-	*             the worst frame of the last second stayed inside the budget,
-	*             red once it spilled past it.
-	*Parameters: none
-	*Return: none
-	************************************************************/
-	private func renderStats()
-	{
-		guard let window = windowManager else { return }
-
-		let workMs = Double(lastWorkNanos) / 1_000_000.0
-		let peakMs = Double(peakWorkNanos) / 1_000_000.0
-		let line = String(format: "FPS %d   %.1f ms   pico %.1f / %.0f ms", currentFps, workMs, peakMs, FRAME_TIME)
-
-		let g = window.context
-		g.saveGState()
-		g.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.63))
-		g.fill(CGRect(x: 4, y: 4, width: 250, height: 22))
-		g.restoreGState()
-
-		let color = peakMs > FRAME_TIME
-			? CGColor(red: 1, green: 0.2, blue: 0.2, alpha: 1)
-			: CGColor(red: 0.3, green: 1, blue: 0.4, alpha: 1)
-		window.drawString(line, 10, 20, size: 14, color: color)
 	}
 
 	/***********************************************************
 	*Name: stepOnce
-	*Description: run a single frame synchronously, for the headless render.
-	*             Does update + present with no sleep and no thread.
+	*Description: advances exactly one fixed step and draws, synchronously.
+	*             For the headless tests and tools.
 	*Parameters: none
 	*Return: none
 	************************************************************/
 	public func stepOnce()
 	{
-		if currentLevel == nil && !vetLevels.isEmpty
+		if !isRunning
 		{
-			setCurrentLevel(startIndex)
+			start()
 		}
 
-		if update()
-		{
-			windowManager?.presentFrame()
-		}
+		loop.reset()
+		tick(loop.fixedDeltaTime)
 	}
 
 	/***********************************************************
-	*Name: sleepRemainder
-	*Description: sleep the remainder of the frame budget
-	*Parameters: UInt64 (frame start, nanoseconds)
+	*Name: pause / resume
+	*Description: the host stops ticking while the app is in the background;
+	*             pause also silences the audio and resume brings it back and
+	*             drops touches made meanwhile. Idempotent.
+	*Parameters: none
 	*Return: none
 	************************************************************/
-	private func sleepRemainder(_ frameStart: UInt64)
+	public func pause()
 	{
-		let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds &- frameStart) / 1_000_000.0
-		let remaining = FRAME_TIME - elapsedMs
+		guard !isPaused else { return }
+		isPaused = true
+		SGSoundManager.pauseAll()
+	}
 
-		if remaining <= 0
-		{
-			return
-		}
-
-		Thread.sleep(forTimeInterval: remaining / 1000.0)
+	public func resume()
+	{
+		guard isPaused else { return }
+		isPaused = false
+		SGSoundManager.resumeAll()
+		loop.reset()
+		touchScreen.reset()
 	}
 
 	public func finish()
 	{
-		executing = false
-
-		//Acorda o laco se ele estiver parado numa pausa, para que termine
-		pauseLock.lock()
-		pauseLock.broadcast()
-		pauseLock.unlock()
+		isRunning = false
 	}
 
 	/***********************************************************
@@ -381,5 +293,55 @@ public final class SGEngine
 		#else
 		finish()
 		#endif
+	}
+
+	// ---- medidor de quadro -------------------------------------------------
+
+	private func recordFrame(workMs: Double, steps: Int)
+	{
+		lastWorkMs = workMs
+		maxWorkMs = max(maxWorkMs, workMs)
+		framesThisSecond += 1
+		stepsThisSecond += steps
+
+		let now = clock.now()
+		if now - statsWindowStart >= 1.0
+		{
+			currentFps = framesThisSecond
+			currentSteps = stepsThisSecond
+			peakWorkMs = maxWorkMs
+			framesThisSecond = 0
+			stepsThisSecond = 0
+			maxWorkMs = 0
+			statsWindowStart = now
+		}
+	}
+
+	/***********************************************************
+	*Name: renderStats
+	*Description: draws the frame-time meter over the finished frame. Green
+	*             while the worst frame of the last second stayed inside one
+	*             fixed step, red once it spilled past it.
+	*Parameters: none
+	*Return: none
+	************************************************************/
+	private func renderStats()
+	{
+		guard let window = windowManager else { return }
+
+		let budgetMs = loop.fixedDeltaTime * 1000.0
+		let line = String(format: "FPS %d  passos %d  %.1f ms  pico %.1f / %.1f ms",
+		                  currentFps, currentSteps, lastWorkMs, peakWorkMs, budgetMs)
+
+		let g = window.context
+		g.saveGState()
+		g.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.63))
+		g.fill(CGRect(x: 4, y: 4, width: 330, height: 22))
+		g.restoreGState()
+
+		let color = peakWorkMs > budgetMs
+			? CGColor(red: 1, green: 0.2, blue: 0.2, alpha: 1)
+			: CGColor(red: 0.3, green: 1, blue: 0.4, alpha: 1)
+		window.drawString(line, 10, 20, size: 14, color: color)
 	}
 }

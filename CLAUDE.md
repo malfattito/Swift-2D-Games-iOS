@@ -69,17 +69,23 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   quadros, o áudio pausa e retoma, os sensores param e voltam). A sessão de
   áudio é configurada por `SGAudioSession.configure()` (categoria `.ambient`:
   respeita o interruptor de silêncio; interrupções pausam e retomam o som).
-- **Uma só thread constrói cenas:** `start(at:)` só guarda o índice; a cena
-  inicial é montada por `run()` na thread do laço, como todas as trocas
-  seguintes. Os caches estáticos (`SGImageManager`, `SGSoundManager`,
-  `SGTimeManager`, fontes) só são tocados por essa thread; `SGSoundManager`
-  tem lock porque a interrupção de áudio chega pela thread principal.
+- **Uma só thread, passo fixo (Fase 2):** não há thread do laço. O host chama
+  `engine.tick(dt)` a cada quadro da tela (`SGDisplayLinkDriver`, CADisplayLink
+  na thread principal); o motor converte o dt em passos de `fixedDeltaTime`
+  (`SGGameLoop`, teto `maxUpdatesPerFrame`, salto máximo 0,25 s) e desenha uma
+  vez se algum passo rodou. O jogo do avião fixa `engine.fixedDeltaTime =
+  1/30` em `GameEntry` porque as cenas usam velocidades por quadro. Não há
+  locks no core; tudo roda na thread principal. Nos testes, `stepOnce()` dá um
+  passo e `SGManualClock` substitui o relógio.
 - **Asset ausente não derruba o app:** `SGImageManager.loadImageOrPlaceholder`
   devolve um xadrez magenta/preto e loga o erro (`SGLog`, via `os.Logger`).
   `Resources.image/sound` logam e devolvem um caminho inexistente. Só o
   back buffer (`SGWindowManager.makeContext`) ainda usa `fatalError`.
-- `update()` devolve se desenhou; `run()` só chama `presentFrame()` nesse caso
-  (senão o `restoreGState` ficaria sem o `saveGState` do `clearBackBuffer`).
+- `tick()` só chama `clearBackBuffer`/`render`/`presentFrame` se rodou ao
+  menos um passo e a cena não trocou (senão o `restoreGState` ficaria sem o
+  `saveGState`). Bordas de toque são promovidas só no primeiro passo do quadro.
+- Cada `SGLevel` tem um `scheduler` (`after`/`every`, tempo de jogo), avançado
+  antes de `execute()` e limpo em `free()`.
 
 ## Convenções (herdadas do desktop)
 - Tiles/sprites são **pré-invertidos** no fatiamento (o back buffer é y-down),

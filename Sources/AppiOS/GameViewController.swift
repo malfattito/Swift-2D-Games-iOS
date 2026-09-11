@@ -1,6 +1,7 @@
 //O view controller que hospeda o jogo: cria o motor, liga a superficie de
 //render e a entrada de toque (SGTouchScreen), inicia os sensores de movimento e
-//sobe o laco. NAO HA RESOLUCAO DE JOGO: o back buffer nasce do tamanho da tela
+//liga o CADisplayLink que chama engine.tick() a cada quadro da tela (tudo na
+//thread principal). NAO HA RESOLUCAO DE JOGO: o back buffer nasce do tamanho da tela
 //(a view em tela cheia) e acompanha qualquer mudanca de layout, entao o quadro
 //ocupa a tela inteira sem barras nem corte. Por isso o motor so e criado no
 //primeiro layout, quando os bounds ja sao os definitivos (paisagem). A
@@ -16,6 +17,7 @@ final class GameViewController: UIViewController
 	private var engine: SGEngine?
 	private var surface: SGSurfaceView?
 	private var motion: SGMotionDriver?
+	private var display: SGDisplayLinkDriver?
 	private var lifecycleObservers: [NSObjectProtocol] = []
 
 	override func viewDidLoad()
@@ -82,19 +84,27 @@ final class GameViewController: UIViewController
 
 		self.engine = engine
 
+		//MONTA A PRIMEIRA CENA E LIGA O DISPLAY LINK: dali em diante o motor so
+		//anda quando a tela pede um quadro
 		engine.start(at: 0)
+		let display = SGDisplayLinkDriver(engine: engine)
+		display.start()
+		self.display = display
 	}
 
 	private func pausaJogo()
 	{
+		display?.stop()
 		engine?.pause()
 		motion?.stop()
 	}
 
 	private func retomaJogo()
 	{
+		guard engine?.isPaused == true else { return }
 		motion?.start()
 		engine?.resume()
+		display?.start()
 	}
 
 	deinit
@@ -103,6 +113,7 @@ final class GameViewController: UIViewController
 		{
 			NotificationCenter.default.removeObserver(observer)
 		}
+		display?.stop()
 		motion?.stop()
 		engine?.finish()
 	}

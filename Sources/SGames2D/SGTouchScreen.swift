@@ -15,8 +15,6 @@ import Foundation
 
 public final class SGTouchScreen
 {
-	private let lock = NSLock()
-
 	//Estado continuo
 	private var touching = false
 	private var position = SGVector2D()
@@ -51,19 +49,27 @@ public final class SGTouchScreen
 	*******************************************/
 	public func beginFrame()
 	{
-		lock.lock()
 		tapFrame = tapPending; tapPending = 0
 		tapPositionFrame = tapPositionPending
 		twoFingerFrame = twoFingerPending; twoFingerPending = 0
 		longPressFrame = longPressPending; longPressPending = 0
 		dragDeltaFrame = dragDeltaPending; dragDeltaPending = SGVector2D()
 		pinchFrame = pinchPending; pinchPending = 1.0
-		lock.unlock()
+	}
+
+	//Passos seguintes do MESMO quadro: o estado continuo (dedo, posicao,
+	//arrasto) segue valido, mas as bordas ja foram vistas no primeiro passo
+	public func beginStep()
+	{
+		tapFrame = 0
+		twoFingerFrame = 0
+		longPressFrame = 0
+		dragDeltaFrame = SGVector2D()
+		pinchFrame = 1.0
 	}
 
 	public func reset()
 	{
-		lock.lock()
 		touching = false
 		dragging = false
 		position = SGVector2D()
@@ -73,70 +79,59 @@ public final class SGTouchScreen
 		longPressPending = 0; longPressFrame = 0
 		dragDeltaPending = SGVector2D(); dragDeltaFrame = SGVector2D()
 		pinchPending = 1.0; pinchFrame = 1.0
-		lock.unlock()
 	}
 
 	// ---- leitura pela cena --------------------------------------------------
 
 	public func isTouching() -> Bool
 	{
-		lock.lock(); defer { lock.unlock() }
 		return touching
 	}
 
 	public func getPosition() -> SGVector2D
 	{
-		lock.lock(); defer { lock.unlock() }
 		return position
 	}
 
 	public func tapped() -> Bool
 	{
-		lock.lock(); defer { lock.unlock() }
 		return tapFrame > 0
 	}
 
 	public func getTapPosition() -> SGVector2D
 	{
-		lock.lock(); defer { lock.unlock() }
 		return tapPositionFrame
 	}
 
 	public func twoFingerTapped() -> Bool
 	{
-		lock.lock(); defer { lock.unlock() }
 		return twoFingerFrame > 0
 	}
 
 	public func longPressed() -> Bool
 	{
-		lock.lock(); defer { lock.unlock() }
 		return longPressFrame > 0
 	}
 
 	public func getLongPressPosition() -> SGVector2D
 	{
-		lock.lock(); defer { lock.unlock() }
 		return longPressPosition
 	}
 
 	public func isDragging() -> Bool
 	{
-		lock.lock(); defer { lock.unlock() }
 		return dragging
 	}
 
 	//Deslocamento do arrasto neste quadro (em coordenadas do back buffer)
 	public func getDragDelta() -> SGVector2D
 	{
-		lock.lock(); defer { lock.unlock() }
 		return dragDeltaFrame
 	}
 
 	//Fator de escala da pinca neste quadro (1.0 = sem pinca)
 	public func getPinchScale() -> Double
 	{
-		lock.lock(); defer { lock.unlock() }
 		return pinchFrame
 	}
 
@@ -144,47 +139,45 @@ public final class SGTouchScreen
 
 	public func onTouchDown(_ x: Double, _ y: Double)
 	{
-		lock.lock(); touching = true; position.setXY(x, y); lock.unlock()
+		touching = true; position.setXY(x, y)
 	}
 
 	public func onTouchMoved(_ x: Double, _ y: Double)
 	{
-		lock.lock(); position.setXY(x, y); lock.unlock()
+		position.setXY(x, y)
 	}
 
 	public func onTouchUp()
 	{
-		lock.lock(); touching = false; dragging = false; lock.unlock()
+		touching = false; dragging = false
 	}
 
 	public func onTap(_ x: Double, _ y: Double)
 	{
 		//A posicao do toque so chega a cena junto com o evento, em beginFrame:
 		//um toque novo no meio do quadro nao move o toque que a cena esta lendo
-		lock.lock(); tapPending += 1; tapPositionPending.setXY(x, y); position.setXY(x, y); lock.unlock()
+		tapPending += 1; tapPositionPending.setXY(x, y); position.setXY(x, y)
 	}
 
 	public func onTwoFingerTap()
 	{
-		lock.lock(); twoFingerPending += 1; lock.unlock()
+		twoFingerPending += 1
 	}
 
 	public func onLongPress(_ x: Double, _ y: Double)
 	{
-		lock.lock(); longPressPending += 1; longPressPosition.setXY(x, y); lock.unlock()
+		longPressPending += 1; longPressPosition.setXY(x, y)
 	}
 
 	public func onDrag(_ x: Double, _ y: Double, _ deltaX: Double, _ deltaY: Double, active: Bool)
 	{
-		lock.lock()
 		dragging = active
 		position.setXY(x, y)
 		dragDeltaPending.setXY(dragDeltaPending.getX() + deltaX, dragDeltaPending.getY() + deltaY)
-		lock.unlock()
 	}
 
 	public func onPinch(_ scale: Double)
 	{
-		lock.lock(); pinchPending *= scale; lock.unlock()
+		pinchPending *= scale
 	}
 }
