@@ -3,6 +3,34 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.8.0 — Fase 7: serviços injetados, persistência e governador de qualidade
+
+- `SGEngineServices` injetado em `SGEngine(services:)`: `assets`, `audio`,
+  `storage`, `haptics`, `clock`, com padrões funcionais; as cenas acessam por
+  `assets`/`audio`/`storage`/`quality`.
+- `SGAssetService` / `SGImageAssetService`: cache por URL com contagem de
+  referências, `preload` fora da thread principal com progresso,
+  `purgeUnreferenced` (o host chama no aviso de memória), placeholder. O
+  gerenciador de cenas segura o manifesto (`preloadImages`) enquanto a cena
+  vive e solta ao sair. `SGImageManager` vira fachada estática.
+- `SGAudioService` / `SGAVAudioService`: um handle por caminho com refcount;
+  no último `release` os players são descartados e o handle vira mudo
+  (`isValid`); `masterVolume`; `pauseAll/resumeAll` aninhados; fade de música
+  (`SGMusic.fade(to:duration:thenStop:)`) avançado pelo motor a cada passo.
+  `SGLevel.loadSound/loadMusic` contam a referência e `free()` solta.
+  `SGSoundManager` vira fachada estática.
+- `SGKeyValueStore`: `SGMemoryKeyValueStore` e `SGUserDefaultsStore` com
+  namespace. O jogo persiste o recorde e o mostra no HUD.
+- `SGFrameStats` (fps, média, pico por janela de 1 s) e
+  `SGPerformanceGovernor` (`high`/`medium`/`low` com `SGQualitySettings`:
+  orçamento de partículas, efeitos, escala do passo; histerese de 3 s para
+  cair e 20 s para subir; memória de upgrade falhado; **teto pelo estado
+  térmico e pelo modo de baixo consumo do aparelho**). O motor observa a
+  cada janela fechada (não durante carga) e propaga `onQualityChanged` à cena
+  corrente e às empilhadas; o jogo ajusta as faíscas.
+- Overlay de estatísticas mostra o tier.
+- `ServicesTests`; 113 testes no total.
+
 ## 1.7.0 — Fase 6: tiles unificados, colisão, física, IA, partículas, eventos
 
 - `SGTileMap` (grade com wrap, `version`, `maxValue`, `fillRect`, `transposed`),

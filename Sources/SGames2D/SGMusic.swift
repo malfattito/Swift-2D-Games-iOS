@@ -15,8 +15,22 @@ import Foundation
 public final class SGMusic
 {
 	private let musicName: String
-	private let player: AVAudioPlayer?
+	private var player: AVAudioPlayer?
 	private var pausedBySystem = false
+	private var volume: Float = 1
+
+	//Volume geral do servico, multiplicado pelo da musica
+	public var mainVolume: Float = 1
+	{
+		didSet { player?.volume = volume * mainVolume }
+	}
+
+	public private(set) var isValid = true
+
+	//Fade em curso: alvo, velocidade e o que fazer ao chegar
+	private var fadeTarget: Float?
+	private var fadePerSecond: Float = 0
+	private var stopAfterFade = false
 
 	private init(url: URL, player: AVAudioPlayer?)
 	{
@@ -46,8 +60,51 @@ public final class SGMusic
 	public func setNumberOfLoops(_ loops: Int) { player?.numberOfLoops = loops }
 	public func getNumberOfLoops() -> Int { return player?.numberOfLoops ?? 0 }
 
-	public func setVolume(_ volume: Float) { player?.volume = volume }
-	public func getVolume() -> Float { return player?.volume ?? 0 }
+	public func setVolume(_ volume: Float)
+	{
+		self.volume = min(1, max(0, volume))
+		player?.volume = self.volume * mainVolume
+	}
+
+	public func getVolume() -> Float { return volume }
+
+	//Leva o volume ao alvo em `duration` segundos de jogo; com stop, para no fim
+	public func fade(to target: Float, duration: TimeInterval, thenStop: Bool = false)
+	{
+		let clamped = min(1, max(0, target))
+		guard duration > 0 else
+		{
+			setVolume(clamped)
+			if thenStop { stop() }
+			return
+		}
+		fadeTarget = clamped
+		fadePerSecond = abs(clamped - volume) / Float(duration)
+		stopAfterFade = thenStop
+	}
+
+	public var isFading: Bool { return fadeTarget != nil }
+
+	//Avancado pelo servico a cada passo
+	func updateFade(_ dt: TimeInterval)
+	{
+		guard let target = fadeTarget else { return }
+		let step = fadePerSecond * Float(dt)
+		let next = volume < target ? min(target, volume + step) : max(target, volume - step)
+		setVolume(next)
+		if next == target
+		{
+			fadeTarget = nil
+			if stopAfterFade { stop() }
+		}
+	}
+
+	public func invalidate()
+	{
+		stop()
+		player = nil
+		isValid = false
+	}
 
 	public func isPlaying() -> Bool { return player?.isPlaying ?? false }
 

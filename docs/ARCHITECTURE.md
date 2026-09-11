@@ -69,6 +69,26 @@ empilha a transformação interpolada por `renderer.interpolation`
 `SGAnimationController`. Com interpolação, o motor desenha a cada quadro da
 tela: lógica a 30 Hz, movimento a 60 ou 120 fps.
 
+## Serviços (Fase 7)
+
+```
+SGEngineServices (injetado)      padrões
+  assets: SGAssetService         SGImageAssetService   cache + refcount + preload + purge
+  audio: SGAudioService          SGAVAudioService      handles por caminho + refcount + fades
+  storage: SGKeyValueStore       SGUserDefaultsStore   namespace
+  haptics: SGHaptics             SGNoopHaptics (host: SGUIKitHaptics)
+  clock: SGClock                 SGSystemClock
+```
+
+Ciclo de vida dos assets: o gerenciador de cenas retém o manifesto
+(`preloadImages`) ao entrar e libera ao sair; sons e músicas carregados por
+`SGLevel.loadSound/loadMusic` são liberados em `free()`; o último dono a
+soltar torna o handle mudo. Qualidade: `SGFrameStats` fecha uma janela por
+segundo e `SGPerformanceGovernor.observe` decide o tier com histerese,
+memória de upgrade falhado e o teto do aparelho (`thermalState`,
+`isLowPowerModeEnabled`); `onQualityChanged` chega à cena corrente e às
+empilhadas.
+
 ## Tiles (Fase 6)
 
 `SGTileLayer` é um nó: `SGTileMap` (índices, wrap, `version`), `SGSpriteSheet`

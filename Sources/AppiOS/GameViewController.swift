@@ -97,7 +97,7 @@ final class GameViewController: UIViewController
 		let gamepad = SGGameControllerDriver()
 		engine.inputSources.append(gamepad)
 		self.gamepad = gamepad
-		engine.haptics = SGUIKitHaptics()
+		engine.services.haptics = SGUIKitHaptics()
 
 		self.engine = engine
 
@@ -107,6 +107,13 @@ final class GameViewController: UIViewController
 		let display = SGDisplayLinkDriver(engine: engine)
 		display.start()
 		self.display = display
+	}
+
+	//AVISO DE MEMORIA: DESCARTA AS TEXTURAS QUE NENHUMA CENA SEGURA
+	override func didReceiveMemoryWarning()
+	{
+		super.didReceiveMemoryWarning()
+		engine?.services.assets.purgeUnreferenced()
 	}
 
 	private func pausaJogo()

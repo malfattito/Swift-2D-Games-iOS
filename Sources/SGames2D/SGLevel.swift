@@ -58,6 +58,33 @@ open class SGLevel
 	open func onResume() {}
 	//A acao "voltar": true consome; false deixa o gerenciador desempilhar
 	open func onBack() -> Bool { return false }
+	//O governador mudou o tier (particulas, efeitos)
+	open func onQualityChanged(_ settings: SGQualitySettings) {}
+
+	// ---- servicos (Fase 7) ------------------------------------------------------
+
+	public var assets: SGAssetService? { return gameManager?.services.assets }
+	public var audio: SGAudioService? { return gameManager?.services.audio }
+	public var storage: SGKeyValueStore? { return gameManager?.services.storage }
+	public var quality: SGQualitySettings { return gameManager?.quality ?? SGPerformanceProfile.high.settings }
+
+	//Sons e musicas da cena, com uma referencia que free() solta
+	private var ownedSounds: [URL] = []
+	private var ownedMusics: [URL] = []
+
+	public func loadSound(_ url: URL?, voices: Int = SGSoundEffect.VOICES) -> SGSoundEffect
+	{
+		let service = audio ?? SGAVAudioService.default
+		if let url = url { ownedSounds.append(url) }
+		return service.loadSound(url, voices: voices)
+	}
+
+	public func loadMusic(_ url: URL?) -> SGMusic?
+	{
+		let service = audio ?? SGAVAudioService.default
+		if let url = url { ownedMusics.append(url) }
+		return service.loadMusic(url)
+	}
 
 	//Um passo fixo da cena, na ordem: agendador, tweens, logica, sprites e nos
 	public func step(_ dt: TimeInterval)
@@ -293,6 +320,13 @@ open class SGLevel
 		tweens.cancelAll()
 		root.clearChildren()
 		vetSprites.removeAll()
+
+		//Solta as referencias de audio desta passagem pela cena
+		let service = audio ?? SGAVAudioService.default
+		for url in ownedSounds { service.releaseSound(url) }
+		for url in ownedMusics { service.releaseMusic(url) }
+		ownedSounds.removeAll()
+		ownedMusics.removeAll()
 
 		for layer in vetLayers { layer.free() }
 		vetLayers.removeAll()

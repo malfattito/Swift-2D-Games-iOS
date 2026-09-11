@@ -34,6 +34,10 @@ final class CenaGame: SGLevel
 	private var pontosTemporarios = 0
 	private var gameOver = false
 
+	//RECORDE PERSISTIDO ENTRE EXECUCOES (SGKeyValueStore)
+	private static let chaveRecorde = "recorde"
+	private var recorde = 0
+
 	//O MUNDO VISTO PELA CAMERA (960x540 a 2x) E O LAYOUT DO HUD, EM DESIGN
 	private let largura = 960.0
 	private let altura = 540.0
@@ -67,16 +71,20 @@ final class CenaGame: SGLevel
 		//REINICIA OS ATRIBUTOS PARA O INICIO DE UM NOVO JOGO
 		reiniciaGame()
 
-		//CARREGA O EFEITO DE SOM
-		effect = SGSoundManager.loadSoundEffect(Resources.sound("engine", "wav"))
-		shot = SGSoundManager.loadSoundEffect(Resources.sound("SHOT", "wav"))
-		boom = SGSoundManager.loadSoundEffect(Resources.sound("boom", "wav"))
-		hit = SGSoundManager.loadSoundEffect(Resources.sound("hit", "wav"))
-		click = SGSoundManager.loadSoundEffect(Resources.sound("click", "wav"))
+		//CARREGA OS EFEITOS DE SOM PELO NIVEL: A REFERENCIA E SOLTA EM free()
+		effect = loadSound(Resources.sound("engine", "wav"))
+		shot = loadSound(Resources.sound("SHOT", "wav"))
+		boom = loadSound(Resources.sound("boom", "wav"))
+		hit = loadSound(Resources.sound("hit", "wav"))
+		click = loadSound(Resources.sound("click", "wav"))
 
 		//CARREGA A MUSICA DO JOGO
-		musica = SGSoundManager.loadMusic(Resources.sound("DangerZone", "mp3"))
+		musica = loadMusic(Resources.sound("DangerZone", "mp3"))
 		musica?.setNumberOfLoops(-1)
+
+		//O RECORDE VEM DA PERSISTENCIA; O ORCAMENTO DE PARTICULAS, DO TIER
+		recorde = storage?.int(CenaGame.chaveRecorde) ?? 0
+		faiscas.budget = quality.particleBudget
 
 		//REPRODUCAO SONORA
 		musica?.play()
@@ -155,12 +163,25 @@ final class CenaGame: SGLevel
 
 	private func margemHud() -> Double { return 24 }
 
+	//O GOVERNADOR MUDOU O TIER: MENOS FAISCAS NUM APARELHO QUENTE
+	override func onQualityChanged(_ settings: SGQualitySettings)
+	{
+		faiscas.budget = settings.particleBudget
+	}
+
 	private func configuraPontos()
 	{
 		if pontosTemporarios > 0
 		{
 			pontos += 1
 			pontosTemporarios -= 1
+		}
+
+		//UM RECORDE NOVO E GRAVADO NA HORA
+		if pontos > recorde
+		{
+			recorde = pontos
+			storage?.set(recorde, for: CenaGame.chaveRecorde)
 		}
 
 		pontosStr = "\((pontos % 10000) / 1000)"
@@ -197,8 +218,11 @@ final class CenaGame: SGLevel
 		let linha = Double(safe.minY) + margem
 		renderer.drawText("VIDAS: \(totalVidas)", at: SGVector2D(depoisDoBotao, linha), style: hud)
 
-		//OS PONTOS FICAM ENCOSTADOS NA BORDA DIREITA DA ZONA SEGURA
+		//OS PONTOS FICAM ENCOSTADOS NA BORDA DIREITA DA ZONA SEGURA; O RECORDE
+		//LOGO ABAIXO, MENOR
 		renderer.drawText(pontosStr, at: SGVector2D(Double(safe.maxX) - margem, linha), style: hud.with(align: .right))
+		renderer.drawText(String(format: "RECORDE %04d", recorde), at: SGVector2D(Double(safe.maxX) - margem, linha + corpoHud + 4),
+		                  style: hud.with(fontSize: corpoHud * 0.6, align: .right))
 
 		if gameOver
 		{
@@ -451,7 +475,8 @@ final class CenaGame: SGLevel
 
 	private func voltaAoMenu()
 	{
-		musica?.stop()
+		//A MUSICA SAI EM FADE (o servico avanca o fade a cada passo)
+		musica?.fade(to: 0, duration: 0.6, thenStop: true)
 		effect?.stop()
 		irParaCena(.menu)
 	}

@@ -30,9 +30,9 @@ final class CenaMenu: SGLevel
 		//FUNDO VERDE
 		setBackgroundColor(SGColor(red: 0, green: 1, blue: 0))
 
-		//CARREGA OS EFEITOS DE SOM
-		click = SGSoundManager.loadSoundEffect(Resources.sound("click", "wav"))
-		toc = SGSoundManager.loadSoundEffect(Resources.sound("toc", "wav"))
+		//CARREGA OS EFEITOS DE SOM PELO NIVEL (referencias soltas em free)
+		click = loadSound(Resources.sound("click", "wav"))
+		toc = loadSound(Resources.sound("toc", "wav"))
 
 		guard let viewport = viewport else { return }
 		let centroX = viewport.center.x

@@ -138,6 +138,7 @@ public final class SGSceneManager
 		let leaving = current
 		leaving?.onExit()
 		leaving?.free()
+		if let leaving = leaving { releaseAssets(leaving) }
 
 		current = entry.level
 		currentKey = entry.key
@@ -169,7 +170,8 @@ public final class SGSceneManager
 
 	private func startLoading(_ p: Pending)
 	{
-		let urls = p.level.preloadImages().filter { SGImageManager.cached($0) == nil }
+		let assets = engine.services.assets
+		let urls = p.level.preloadImages().filter { assets.texture($0) == nil }
 		p.total = urls.count
 
 		guard !urls.isEmpty else
@@ -178,31 +180,32 @@ public final class SGSceneManager
 			return
 		}
 
-		//Decodifica fora da thread principal; entrega uma a uma na principal
-		let group = DispatchGroup()
-		for url in urls
-		{
-			group.enter()
-			DispatchQueue.global(qos: .userInitiated).async
-			{
-				let image = SGImage(url: url)
-				DispatchQueue.main.async
-				{
-					if let image = image, !p.cancelled
-					{
-						SGImageManager.store(image, for: url)
-					}
-					p.loaded += 1
-					self.onLoadProgress?(self.loadProgress)
-					group.leave()
-				}
-			}
-		}
-
-		group.notify(queue: .main)
-		{
+		//O servico decodifica fora da thread principal e entrega na principal
+		assets.preload(urls, progress: { [weak self] loaded, _ in
+			p.loaded = loaded
+			if let self = self { self.onLoadProgress?(self.loadProgress) }
+		}, completion: {
 			p.ready = true
-		}
+		})
+	}
+
+	//A cena segura uma referencia por imagem do seu manifesto enquanto esta
+	//viva; ao sair, solta (o servico so descarta o que ninguem segura)
+	private func retainAssets(_ level: SGLevel)
+	{
+		for url in level.preloadImages() { engine.services.assets.retain(url) }
+	}
+
+	private func releaseAssets(_ level: SGLevel)
+	{
+		for url in level.preloadImages() { engine.services.assets.release(url) }
+	}
+
+	//Mudou o tier de qualidade: a cena corrente e as empilhadas ouvem
+	public func notifyQualityChanged(_ settings: SGQualitySettings)
+	{
+		current?.onQualityChanged(settings)
+		for entry in stack { entry.level.onQualityChanged(settings) }
 	}
 
 	/***********************************************************
@@ -228,10 +231,12 @@ public final class SGSceneManager
 		case .replace:
 			leaving?.onExit()
 			leaving?.free()
+			if let leaving = leaving { releaseAssets(leaving) }
 			for entry in stack
 			{
 				entry.level.onExit()
 				entry.level.free()
+				releaseAssets(entry.level)
 			}
 			stack.removeAll()
 			engine.camera.reset()
@@ -253,6 +258,7 @@ public final class SGSceneManager
 		//Teclas ainda seguradas da cena anterior nao disparam na nova
 		engine.input.suppressHeldKeys()
 
+		retainAssets(p.level)
 		p.level.initScene()
 		p.level.onEnter()
 		switchCount += 1
@@ -284,10 +290,12 @@ public final class SGSceneManager
 		pending = nil
 		current?.onExit()
 		current?.free()
+		if let current = current { releaseAssets(current) }
 		for entry in stack
 		{
 			entry.level.onExit()
 			entry.level.free()
+			releaseAssets(entry.level)
 		}
 		stack.removeAll()
 		current = nil

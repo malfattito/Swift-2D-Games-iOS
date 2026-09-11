@@ -23,6 +23,15 @@ public final class SGSoundEffect
 	private var volume: Float = 1.0
 	private var pausedBySystem: [AVAudioPlayer] = []
 
+	//Volume geral do servico, multiplicado pelo do efeito
+	public var mainVolume: Float = 1.0
+	{
+		didSet { for player in players { player.volume = volume * mainVolume } }
+	}
+
+	//Liberado pelo servico: vira um efeito mudo, sem quebrar quem o guardou
+	public private(set) var isValid = true
+
 	/***********************************************************
 	*Name: SGSoundEffect
 	*Description: loads the sound into `voices` independent players
@@ -62,7 +71,7 @@ public final class SGSoundEffect
 		volume = max(0, min(1, percent / 100.0))
 		for player in players
 		{
-			player.volume = volume
+			player.volume = volume * mainVolume
 		}
 	}
 
@@ -83,7 +92,7 @@ public final class SGSoundEffect
 		nextVoice = (nextVoice + 1) % players.count
 
 		player.numberOfLoops = 0
-		player.volume = volume
+		player.volume = volume * mainVolume
 		player.currentTime = 0
 		player.play()
 	}
@@ -102,9 +111,17 @@ public final class SGSoundEffect
 		}
 
 		player.numberOfLoops = -1
-		player.volume = volume
+		player.volume = volume * mainVolume
 		player.currentTime = 0
 		player.play()
+	}
+
+	//O ultimo dono soltou: para e descarta os players; play() vira no-op
+	public func invalidate()
+	{
+		stop()
+		players.removeAll()
+		isValid = false
 	}
 
 	public func stop()

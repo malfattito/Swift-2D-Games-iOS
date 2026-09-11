@@ -28,7 +28,11 @@ public final class SGEngine
 	public let input = SGInputState()
 	public var inputMap = SGInputMap.standard()
 	public var inputSources: [SGInputSource] = []
-	public var haptics: SGHaptics = SGNoopHaptics()
+	public var haptics: SGHaptics
+	{
+		get { return services.haptics }
+		set { services.haptics = newValue }
+	}
 	public var snapshot: SGInputSnapshot { return input.snapshot }
 
 	//A acao "voltar" global: a cena pode consumir (onBack), senao desempilha
@@ -48,10 +52,21 @@ public final class SGEngine
 	public var renderer: SGRenderer
 	public var clearColor = SGColor.black
 
-	//Laco de passo fixo e relogio (o relogio so mede o trabalho do quadro; o
-	//dt vem do host)
+	//Servicos de plataforma injetados (Fase 7): assets, audio, persistencia,
+	//haptica e relogio. O relogio so mede o trabalho do quadro; o dt vem do host
+	public let services: SGEngineServices
 	public let loop = SGGameLoop()
-	public var clock: SGClock = SGSystemClock()
+	public var clock: SGClock
+	{
+		get { return services.clock }
+		set { services.clock = newValue }
+	}
+
+	//Medidas do quadro e o governador de qualidade (histerese + estado
+	//termico do aparelho); as cenas leem `quality`
+	public let stats = SGFrameStats()
+	public let governor = SGPerformanceGovernor()
+	public var quality: SGQualitySettings { return governor.settings }
 
 	//Salto maximo de tempo aceito num quadro (volta do segundo plano, breakpoint)
 	public var maxFrameDelta: TimeInterval = 0.25
@@ -59,18 +74,11 @@ public final class SGEngine
 	public private(set) var isRunning = false
 	public private(set) var isPaused = false
 
-	//Medidor de tempo de quadro, ligado por SG_STATS=1 no ambiente (ou por
-	//showStats em tempo de execucao). Mede o trabalho por quadro contra o
-	//orcamento de um passo.
+	//Overlay de estatisticas, ligado por SG_STATS=1 no ambiente (ou por
+	//showStats em tempo de execucao)
 	public var showStats = false
-	private var lastWorkMs = 0.0
-	private var maxWorkMs = 0.0
-	private var peakWorkMs = 0.0
-	private var framesThisSecond = 0
 	private var stepsThisSecond = 0
-	private var currentFps = 0
 	private var currentSteps = 0
-	private var statsWindowStart = 0.0
 
 	/***********************************************************
 	*Name: SGEngine
@@ -79,8 +87,10 @@ public final class SGEngine
 	*Return: None
 	************************************************************/
 	public init(width: Int = 800, height: Int = 600, offscreen: Bool = false,
-	            designSize: CGSize = CGSize(width: 1920, height: 1080), policy: SGViewportPolicy = .fit)
+	            designSize: CGSize = CGSize(width: 1920, height: 1080), policy: SGViewportPolicy = .fit,
+	            services: SGEngineServices = SGEngineServices())
 	{
+		self.services = services
 		let window = SGWindowManager(width: width, height: height, offscreen: offscreen)
 		windowManager = window
 		viewport = SGViewport(designSize: designSize, screenSize: CGSize(width: width, height: height), policy: policy)
@@ -89,6 +99,9 @@ public final class SGEngine
 		SGTimeManager.fixedDeltaTime = loop.fixedDeltaTime
 
 		showStats = ProcessInfo.processInfo.environment["SG_STATS"] == "1"
+
+		//Uma mudanca de tier chega a cena corrente e as empilhadas
+		governor.onChange = { [weak self] settings in self?.scenes.notifyQualityChanged(settings) }
 	}
 
 	//Tamanho do passo logico, em segundos (padrao 1/60). O jogo do aviao usa
@@ -152,7 +165,6 @@ public final class SGEngine
 		}
 
 		isRunning = true
-		statsWindowStart = clock.now()
 	}
 
 	public func start(with key: SGSceneKey)
@@ -160,7 +172,6 @@ public final class SGEngine
 		scenes.switchTo(key)
 		scenes.applyPending()
 		isRunning = true
-		statsWindowStart = clock.now()
 	}
 
 	/***********************************************************
@@ -257,6 +268,7 @@ public final class SGEngine
 			scenes.handleBack()
 		}
 
+		services.audio.update(SGTimeManager.getDeltaTime())
 		level.step(SGTimeManager.getDeltaTime())
 
 		//A cena pediu uma troca: os passos restantes do quadro sao dela ainda
@@ -397,21 +409,18 @@ public final class SGEngine
 
 	private func recordFrame(workMs: Double, steps: Int)
 	{
-		lastWorkMs = workMs
-		maxWorkMs = max(maxWorkMs, workMs)
-		framesThisSecond += 1
 		stepsThisSecond += steps
 
-		let now = clock.now()
-		if now - statsWindowStart >= 1.0
+		//Uma janela de um segundo fechou: o governador decide o tier (nao
+		//observa enquanto uma cena carrega, como no Dart)
+		if stats.record(workMs: workMs, now: clock.now())
 		{
-			currentFps = framesThisSecond
 			currentSteps = stepsThisSecond
-			peakWorkMs = maxWorkMs
-			framesThisSecond = 0
 			stepsThisSecond = 0
-			maxWorkMs = 0
-			statsWindowStart = now
+			if !scenes.isLoading
+			{
+				governor.observe(stats)
+			}
 		}
 	}
 
@@ -426,11 +435,12 @@ public final class SGEngine
 	private func renderStats(_ renderer: SGRenderer)
 	{
 		let budgetMs = loop.fixedDeltaTime * 1000.0
-		let line = String(format: "FPS %d  passos %d  %.1f ms  pico %.1f / %.1f ms",
-		                  currentFps, currentSteps, lastWorkMs, peakWorkMs, budgetMs)
+		let line = String(format: "FPS %d  passos %d  %.1f ms  pico %.1f / %.1f ms  %@",
+		                  stats.fps, currentSteps, stats.lastMs, stats.peakMs, budgetMs,
+		                  String(describing: governor.profile))
 
 		let safe = viewport.safeRect
-		let color = peakWorkMs > budgetMs
+		let color = stats.peakMs > budgetMs
 			? SGColor(red: 1, green: 0.2, blue: 0.2)
 			: SGColor(red: 0.3, green: 1, blue: 0.4)
 

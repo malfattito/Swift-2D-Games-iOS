@@ -96,6 +96,16 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 - Colisão e física: `SGAabb`, `SGCircle`, `SGUniformGrid`, `SGRigidBody`,
   `SGPlatformerBody`; IA: `SGGridPathfinder`; `SGParticleEmitter`,
   `SGObjectPool`, `SGEventBus`, `SGTiledMapLoader`.
+- **Serviços (Fase 7):** `engine.services` (`SGEngineServices`: `assets`,
+  `audio`, `storage`, `haptics`, `clock`) é injetado em `SGEngine(services:)`.
+  Nas cenas use `loadSound`/`loadMusic` (referência solta em `free()`),
+  `storage` para persistir, `quality`/`onQualityChanged` para o tier.
+  `SGImageManager` e `SGSoundManager` são só fachadas dos serviços padrão:
+  código novo não deve usá-los. O gerenciador de cenas segura o manifesto de
+  imagens da cena e solta ao sair; `purgeUnreferenced` descarta o resto no
+  aviso de memória. O governador cai por orçamento estourado (3 s), sobe
+  devagar (20 s), não repete um upgrade que falhou, e é limitado pelo estado
+  térmico e pelo modo de baixo consumo (`ProcessInfo`).
 
 ## Resolução de design 1920x1080 (Fase 3)
 - As cenas são escritas em **unidades de design**, 1920x1080 por padrão
