@@ -25,6 +25,13 @@ final class CenaIso: SGLevel
 		camera?.lookAt(SGVector2D(480, 270))
 	}
 
+	//A ACAO "voltar" (botao B, ESC) TAMBEM VOLTA AO MENU
+	override func onBack() -> Bool
+	{
+		irParaCena(.menu)
+		return true
+	}
+
 	override func execute()
 	{
 		if gameManager?.touchScreen.tapped() ?? false

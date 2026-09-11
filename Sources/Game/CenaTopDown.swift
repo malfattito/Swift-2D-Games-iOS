@@ -90,6 +90,13 @@ final class CenaTopDown: SGLevel
 		camera?.lookAt(cidadeCentro)
 	}
 
+	//A ACAO "voltar" (botao B, ESC) TAMBEM VOLTA AO MENU
+	override func onBack() -> Bool
+	{
+		irParaCena(.menu)
+		return true
+	}
+
 	override func execute()
 	{
 		//O CARRO SOBE A AVENIDA E REAPARECE EMBAIXO (nariz apontando para cima)

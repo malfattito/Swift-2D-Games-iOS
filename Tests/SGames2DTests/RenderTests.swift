@@ -228,9 +228,12 @@ final class RenderTests: XCTestCase
 	func testGoldenGameHudFicaNaZonaSegura()
 	{
 		let r = recordScene(.game)
+		//Vidas e pontos ficam em design puro; o rotulo do botao virtual de tiro
+		//fica dentro da transformacao do proprio botao
 		let texts = r.ofKind(.text)
-		XCTAssertEqual(texts.count, 2, "vidas e pontos")
-		XCTAssertTrue(texts.allSatisfy { $0.transform.isIdentity }, "HUD em design, sem camera")
+		XCTAssertEqual(texts.filter { $0.transform.isIdentity }.count, 2, "vidas e pontos")
+		XCTAssertEqual(texts.count, 3, "mais o rotulo FOGO")
+		XCTAssertGreaterThanOrEqual(r.ofKind(.circle).count, 4, "stick e botao virtuais no HUD")
 		XCTAssertEqual(r.ofKind(.pushCamera).count, 1)
 		XCTAssertTrue(r.ofKind(.image).contains { $0.textureId == "spr_airplane.png" })
 	}

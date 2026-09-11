@@ -38,6 +38,10 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 	private let displayLayer = CALayer()
 	private var lastReportedSize = CGSize.zero
 
+	//Ids estaveis por UITouch, para o multitoque da SGTouchScreen
+	private var touchIds: [ObjectIdentifier: Int] = [:]
+	private var nextTouchId = 1
+
 	public override init(frame: CGRect)
 	{
 		super.init(frame: frame)
@@ -204,7 +208,17 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 		g.scale = 1   //fator incremental por chamada
 	}
 
-	// ---- toque cru: posicao + dedo pressionado ------------------------------
+	// ---- toque cru: posicao + dedo pressionado, e cada dedo por id ----------
+
+	private func id(for touch: UITouch) -> Int
+	{
+		let key = ObjectIdentifier(touch)
+		if let id = touchIds[key] { return id }
+		let id = nextTouchId
+		nextTouchId += 1
+		touchIds[key] = id
+		return id
+	}
 
 	private func forwardPosition(_ touches: Set<UITouch>)
 	{
@@ -215,6 +229,12 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 
 	public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?)
 	{
+		for touch in touches
+		{
+			let p = toBackBuffer(touch.location(in: self))
+			touchScreen?.onTouchBegan(id: id(for: touch), Double(p.x), Double(p.y))
+		}
+
 		guard let touch = touches.first else { return }
 		let p = toBackBuffer(touch.location(in: self))
 		touchScreen?.onTouchDown(Double(p.x), Double(p.y))
@@ -222,11 +242,18 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 
 	public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?)
 	{
+		for touch in touches
+		{
+			let p = toBackBuffer(touch.location(in: self))
+			touchScreen?.onTouchMoved(id: id(for: touch), Double(p.x), Double(p.y))
+		}
 		forwardPosition(touches)
 	}
 
 	public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?)
 	{
+		endTouches(touches)
+
 		//So solta quando nao ha mais dedos na tela
 		if event?.allTouches?.contains(where: { $0.phase != .ended && $0.phase != .cancelled }) != true
 		{
@@ -236,7 +263,20 @@ public final class SGSurfaceView: UIView, SGRenderSurface, UIGestureRecognizerDe
 
 	public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?)
 	{
+		endTouches(touches)
 		touchScreen?.onTouchUp()
+	}
+
+	private func endTouches(_ touches: Set<UITouch>)
+	{
+		for touch in touches
+		{
+			let key = ObjectIdentifier(touch)
+			if let id = touchIds.removeValue(forKey: key)
+			{
+				touchScreen?.onTouchEnded(id: id)
+			}
+		}
 	}
 }
 #endif

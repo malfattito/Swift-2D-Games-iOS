@@ -33,6 +33,11 @@ final class CenaGame: SGLevel
 	private let corpoHud = 48.0
 	private let amarelo = SGColor.yellow
 
+	//CONTROLES VIRTUAIS NA TELA (stick para mover, botao para atirar): escrevem
+	//nas mesmas acoes que a inclinacao e um controle fisico
+	private let stick = SGVirtualStick()
+	private let botaoTiro = SGVirtualButton(radius: 90, key: .virtual1, label: "FOGO")
+
 	private var musica: SGMusic?
 	private var effect: SGSoundEffect?
 	private var shot: SGSoundEffect?
@@ -114,6 +119,16 @@ final class CenaGame: SGLevel
 		sair.autoRender = false
 		botaoSair = sair
 		posicionaBotaoSair()
+		posicionaControles()
+	}
+
+	//STICK NO CANTO INFERIOR ESQUERDO E BOTAO DE TIRO NO INFERIOR DIREITO DA
+	//ZONA SEGURA
+	private func posicionaControles()
+	{
+		guard let safe = viewport?.safeRect else { return }
+		stick.position = SGVector2D(Double(safe.minX) + 200, Double(safe.maxY) - 200)
+		botaoTiro.position = SGVector2D(Double(safe.maxX) - 180, Double(safe.maxY) - 180)
 	}
 
 	//O BOTAO ENCOSTA NO CANTO DA ZONA SEGURA (notch, indicador), COM MARGEM
@@ -154,7 +169,15 @@ final class CenaGame: SGLevel
 
 		//A ZONA SEGURA PODE MUDAR (abrir/fechar o aparelho): REPOSICIONA
 		posicionaBotaoSair()
+		posicionaControles()
 		botaoSair?.render(renderer)
+
+		//OS CONTROLES VIRTUAIS SO APARECEM SEM CONTROLE FISICO
+		if !(gameManager?.input.capabilities.hasGamepad ?? false)
+		{
+			stick.render(renderer)
+			botaoTiro.render(renderer)
+		}
 
 		//AS VIDAS FICAM A DIREITA DO BOTAO DE ENCERRAR, PARA NAO SOBREPOR
 		let depoisDoBotao = (botaoSair.map { $0.position.getX() + Double($0.frameWidth) * $0.zoom.getX() / 2 } ?? 0) + margem
@@ -202,6 +225,7 @@ final class CenaGame: SGLevel
 			if inimigo.collide(aviao)
 			{
 				hit?.play()
+				gameManager?.haptics.play(.heavy)
 				totalVidas -= 1
 				tempoInvencivel.restart(2000)
 				inimigo.visible = false
@@ -228,6 +252,7 @@ final class CenaGame: SGLevel
 				if tiro.collide(inimigo)
 				{
 					boom?.play()
+					gameManager?.haptics.play(.light)
 					pontosTemporarios += 50
 					criaExplosao(Int(inimigo.position.getX()), Int(inimigo.position.getY()))
 					inimigo.visible = false
@@ -398,6 +423,19 @@ final class CenaGame: SGLevel
 		}
 	}
 
+	private func voltaAoMenu()
+	{
+		musica?.stop()
+		effect?.stop()
+		irParaCena(.menu)
+	}
+
+	override func onBack() -> Bool
+	{
+		voltaAoMenu()
+		return true
+	}
+
 	private func reiniciaGame()
 	{
 		pontos = 0
@@ -411,20 +449,23 @@ final class CenaGame: SGLevel
 		guard let engine = gameManager else { return }
 		let touch = engine.touchScreen
 
+		//OS CONTROLES VIRTUAIS LEEM OS DEDOS E ESCREVEM NAS ACOES (vale no
+		//proximo passo, como qualquer fonte)
+		stick.update(touch, engine.input)
+		botaoTiro.update(touch, engine.input)
+
 		//DESTACA O BOTAO DE ENCERRAR ENQUANTO O DEDO ESTA SOBRE ELE
 		let dedoNoBotao = touch.isTouching() && sobreBotaoSair(touch.getPosition())
 		botaoSair?.setCurrentAnimation(dedoNoBotao ? 1 : 0)
 
 		//SOMENTE O TOQUE SOBRE O BOTAO DE ENCERRAR (CANTO SUPERIOR ESQUERDO)
-		//VOLTA AO MENU
+		//OU A ACAO "voltar" (botao B, ESC) VOLTA AO MENU
 		let tocouBotaoSair = touch.tapped() && sobreBotaoSair(touch.getTapPosition())
 
 		if tocouBotaoSair
 		{
 			click?.play()
-			musica?.stop()
-			effect?.stop()
-			irParaCena(.menu)
+			voltaAoMenu()
 			return
 		}
 
@@ -463,32 +504,25 @@ final class CenaGame: SGLevel
 		}
 
 		let touch = engine.touchScreen
-		let accel = engine.accelerometer
 
-		//TOCAR A TELA ATIRA (a cadencia e limitada pelo intervalo do tiro).
-		//O DEDO SOBRE O BOTAO DE ENCERRAR NAO ATIRA
-		if touch.isTouching() && !sobreBotaoSair(touch.getPosition())
+		//ATIRA PELA ACAO "fire" (botao virtual, botao A do controle, gatilho) OU
+		//TOCANDO A TELA FORA DOS CONTROLES (a cadencia e limitada pelo intervalo
+		//do tiro). O DEDO SOBRE O BOTAO DE ENCERRAR NAO ATIRA
+		let toqueLivre = touch.isTouching() && !sobreBotaoSair(touch.getPosition())
+			&& !stick.isActive && !botaoTiro.contains(touch.getPosition())
+		if isDown(.fire) || toqueLivre
 		{
 			criaTiro(Int(aviao.position.getX()),
 			         Int(aviao.position.getY() - Double(aviao.frameHeight) / 2 - 16))
 		}
 
-		//INCLINAR O APARELHO MOVE O AVIAO. Em paisagem, o eixo Y do acelerometro
-		//vira horizontal e o X vira vertical; a zona morta evita deriva com o
-		//aparelho parado. Os SINAIS calibram a orientacao real: o eixo Y do
-		//acelerometro cresce para o lado oposto ao movimento esperado na tela,
-		//entao o horizontal entra invertido (sinalX = -1).
-		//A SENSIBILIDADE E PROPORCIONAL A LARGURA DO MUNDO: O MESMO GESTO
+		//MOVE PELAS ACOES: INCLINACAO (SGTilt -> eixos tiltX/tiltY), STICK
+		//VIRTUAL, STICK OU DIRECIONAL DO CONTROLE, TUDO PELO MESMO MAPA.
+		//A VELOCIDADE MAXIMA E PROPORCIONAL A LARGURA DO MUNDO: O MESMO GESTO
 		//ATRAVESSA A MESMA FRACAO DA TELA EM QUALQUER APARELHO
-		let sensibilidade = largura * 0.075
-		let zonaMorta = 0.05
-		let sinalX = -1.0
-		let sinalY = 1.0
-		let tiltX = abs(accel.getY()) > zonaMorta ? accel.getY() * sinalX : 0
-		let tiltY = abs(accel.getX()) > zonaMorta ? accel.getX() * sinalY : 0
-
-		aviao.position.setX(aviao.position.getX() + tiltX * sensibilidade)
-		aviao.position.setY(aviao.position.getY() - tiltY * sensibilidade)
+		let velocidadeMaxima = largura * 0.075
+		aviao.position.setX(aviao.position.getX() + actions.horizontal(input) * velocidadeMaxima)
+		aviao.position.setY(aviao.position.getY() + actions.vertical(input) * velocidadeMaxima)
 
 		//CASO AVIAO SAIA DOS LIMITES DA TELA, RECOLOCA DE VOLTA
 		let halfW = Double(aviao.frameWidth) / 2

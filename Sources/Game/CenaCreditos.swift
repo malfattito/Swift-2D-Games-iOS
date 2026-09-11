@@ -26,6 +26,13 @@ final class CenaCreditos: SGLevel
 		sprite = arte
 	}
 
+	//A ACAO "voltar" (botao B, ESC) TAMBEM VOLTA AO MENU
+	override func onBack() -> Bool
+	{
+		irParaCena(.menu)
+		return true
+	}
+
 	override func execute()
 	{
 		guard let sprite = sprite else { return }

@@ -69,6 +69,20 @@ empilha a transformação interpolada por `renderer.interpolation`
 `SGAnimationController`. Com interpolação, o motor desenha a cada quadro da
 tela: lógica a 30 Hz, movimento a 60 ou 120 fps.
 
+## Entrada (Fase 5)
+
+```
+host / fontes → SGInputState (onKeyDown/Up, onAxis, ponteiro)   a cada quadro
+   SGGameControllerDriver.poll   GameController.framework
+   SGTilt.poll                   acelerômetro → tiltX/tiltY
+   SGVirtualStick/Button.update  multitoque → eixos/teclas
+   SGSurfaceView                 dedos por id → SGTouchScreen.touches; 1º dedo = ponteiro
+engine.step: 1º passo input.beginFrame() (snapshot com bordas), demais beginStep()
+   ação "back" global → scenes.handleBack()
+cena: actions (SGInputMap) sobre input (SGInputSnapshot)
+   isDown/justPressed/strength/horizontal/vertical; SGFocusGroup para menus
+```
+
 ## Render (Fase 3)
 
 ```

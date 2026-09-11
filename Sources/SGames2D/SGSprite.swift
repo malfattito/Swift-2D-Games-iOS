@@ -12,7 +12,7 @@ import Foundation
 // transformacao do no, o render passa por SGNode (com interpolacao entre
 // passos) e onRender desenha o quadro corrente na origem. A API herdada do
 // JGames2D (position, zoom, angle, vetAnim...) continua valendo.
-public final class SGSprite: SGNode
+public final class SGSprite: SGNode, SGFocusable
 {
 	//Class attributes
 	private var mirror: Bool = false

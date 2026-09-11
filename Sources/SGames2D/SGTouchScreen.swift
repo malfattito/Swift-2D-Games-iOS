@@ -13,8 +13,20 @@
 
 import Foundation
 
+//Um dedo na tela, em unidades de design
+public struct SGTouch: Equatable
+{
+	public let id: Int
+	public var position: SGVector2D
+	public let startPosition: SGVector2D
+}
+
 public final class SGTouchScreen
 {
+	//Todos os dedos na tela (para stick + botao ao mesmo tempo); o estado
+	//continuo abaixo segue sendo o do primeiro dedo, como sempre foi
+	public private(set) var touches: [SGTouch] = []
+
 	//Estado continuo
 	private var touching = false
 	private var position = SGVector2D()
@@ -70,6 +82,7 @@ public final class SGTouchScreen
 
 	public func reset()
 	{
+		touches.removeAll()
 		touching = false
 		dragging = false
 		position = SGVector2D()
@@ -133,6 +146,37 @@ public final class SGTouchScreen
 	public func getPinchScale() -> Double
 	{
 		return pinchFrame
+	}
+
+	public func touch(_ id: Int) -> SGTouch?
+	{
+		return touches.first { $0.id == id }
+	}
+
+	// ---- multitoque (escrita pela superficie) --------------------------------
+
+	public func onTouchBegan(id: Int, _ x: Double, _ y: Double)
+	{
+		let p = SGVector2D(x, y)
+		if let index = touches.firstIndex(where: { $0.id == id })
+		{
+			touches[index].position = p
+		}
+		else
+		{
+			touches.append(SGTouch(id: id, position: p, startPosition: p))
+		}
+	}
+
+	public func onTouchMoved(id: Int, _ x: Double, _ y: Double)
+	{
+		guard let index = touches.firstIndex(where: { $0.id == id }) else { return }
+		touches[index].position = SGVector2D(x, y)
+	}
+
+	public func onTouchEnded(id: Int)
+	{
+		touches.removeAll { $0.id == id }
 	}
 
 	// ---- escrita pela superficie (thread principal) -------------------------

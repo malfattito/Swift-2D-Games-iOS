@@ -77,6 +77,15 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
 - Cada `SGLevel` tem `scheduler` (`after`/`every`), `tweens`
   (`SGTween`/`SGEasing`) e `root`, avançados por `step(dt)` antes de
   `execute()`/`update()` e limpos em `free()`.
+- **Entrada por ações (Fase 5):** as cenas leem `input` (snapshot) pelo
+  `actions` (`SGInputMap`): `isDown(.fire)`, `actions.horizontal(input)`. Quem
+  escreve em `engine.input` são as fontes (`engine.inputSources`: `SGTilt`,
+  `SGGameControllerDriver`) e os controles virtuais (`SGVirtualStick`,
+  `SGVirtualButton`, lidos do multitoque `touchScreen.touches`). As bordas
+  valem só no primeiro passo do quadro; teclas seguradas ao trocar de cena são
+  suprimidas. B/ESC/back é a ação `back` global (`onBack` da cena ou `pop`).
+  `engine.haptics` (host: `SGUIKitHaptics`). O jogo não lê mais o acelerômetro
+  diretamente: `SGTilt` o transforma nos eixos `tiltX`/`tiltY`.
 
 ## Resolução de design 1920x1080 (Fase 3)
 - As cenas são escritas em **unidades de design**, 1920x1080 por padrão

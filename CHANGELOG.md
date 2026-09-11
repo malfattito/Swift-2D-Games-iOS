@@ -3,6 +3,35 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 1.6.0 — Fase 5: entrada por ações, sensores e controles
+
+- `SGInputKey`/`SGInputAxis`, `SGInputState` (escrito pelos hosts) e
+  `SGInputSnapshot` (imutável, congelado no primeiro passo do quadro; passos
+  seguintes sem bordas; teclas seguradas ao entrar numa cena suprimidas até
+  soltar). `SGInputSource` é quem alimenta o estado a cada quadro.
+- `SGInputAction` e `SGInputMap`: ações ligadas a teclas e a eixos com sinal;
+  `standard()` liga direcional, stick, teclado, remoto e botões virtuais às
+  mesmas ações; `bindTilt()` liga a inclinação; `strength`, `isDown`,
+  `justPressed`, `horizontal`, `vertical`.
+- `SGFocusGroup` para menus por direcional (atraso e repetição, `confirm`
+  ativa, o ponteiro foca ao mover ou pressionar). `SGSprite` é `SGFocusable`.
+- `SGTilt` (sensibilidade, zona morta, suavização, `calibrate`, sinais de
+  orientação) escreve `tiltX`/`tiltY`; `SGShakeDetector`.
+- `SGVirtualStick` e `SGVirtualButton`: controles na tela, desenhados no HUD,
+  lidos do multitoque (`SGTouchScreen.touches`, por id).
+- `SGHaptics` (protocolo, `SGNoopHaptics`); host `SGUIKitHaptics`.
+- Host: `SGGameControllerDriver` (GameController.framework: MFi, PlayStation,
+  Xbox, Siri Remote; zona morta; capacidades); multitoque na `SGSurfaceView`.
+- Motor: `input`, `inputMap`, `inputSources`, `haptics`, `snapshot`; ação
+  "voltar" global (`onBack` da cena ou `pop`). `SGLevel.input/actions/
+  isDown/justPressed`.
+- Jogo: o avião move por `horizontal()/vertical()` (inclinação, stick virtual
+  ou controle, pelo mesmo mapa) e atira por `fire` ou toque livre; stick e
+  botão de tiro virtuais no HUD (escondidos com controle físico); háptica no
+  impacto e na explosão; menu navegável por direcional com foco; B/ESC voltam.
+- `InputTests` (bordas por passo, supressão, mapa, voltar, foco, inclinação,
+  sacudida, controles virtuais, ponteiro); 76 testes no total.
+
 ## 1.5.0 — Fase 4: cenas por chave, grafo de nós, animação e tween
 
 - `SGSceneKey` e `SGSceneManager` (`engine.scenes`): registro por instância

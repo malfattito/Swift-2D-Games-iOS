@@ -4,7 +4,7 @@ pushCamera(position=(960, 540) zoom=1 rotation=0 cull=[0 0 1920 1080]) @identity
     image(gametitle.png src=[0 0 761 193] at=(0, 0) anchor=(0.5, 0.5)) @[1.4 0 0 1.4 960 150]
   pop() @identity
   pushTransform(translation=(960, 400) rotation=0 scale=(0.9, 0.9) cull=[-1066.667 -444.444 1066.667 755.556]) @[0.9 0 0 0.9 960 400]
-    image(btn_play.png src=[0 0 615 135] at=(0, 0) anchor=(0.5, 0.5)) @[0.9 0 0 0.9 960 400]
+    image(btn_play.png src=[0 135 615 270] at=(0, 0) anchor=(0.5, 0.5)) @[0.9 0 0 0.9 960 400]
   pop() @identity
   pushTransform(translation=(960, 560) rotation=0 scale=(0.9, 0.9) cull=[-1066.667 -622.222 1066.667 577.778]) @[0.9 0 0 0.9 960 560]
     image(btn_controls.png src=[0 0 615 135] at=(0, 0) anchor=(0.5, 0.5)) @[0.9 0 0 0.9 960 560]

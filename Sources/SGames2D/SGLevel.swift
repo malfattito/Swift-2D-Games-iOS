@@ -122,6 +122,11 @@ open class SGLevel
 	//Atalhos para a cena
 	public var viewport: SGViewport? { return gameManager?.viewport }
 	public var camera: SGCamera? { return gameManager?.camera }
+	public var input: SGInputSnapshot { return gameManager?.snapshot ?? .empty }
+	public var actions: SGInputMap { return gameManager?.inputMap ?? SGInputMap() }
+
+	public func isDown(_ action: SGInputAction) -> Bool { return actions.isDown(action, input) }
+	public func justPressed(_ action: SGInputAction) -> Bool { return actions.justPressed(action, input) }
 
 	public func setBackgroundColor(_ color: SGColor)
 	{

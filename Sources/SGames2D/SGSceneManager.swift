@@ -250,6 +250,8 @@ public final class SGSceneManager
 		SGTimeManager.restart()
 		engine.loop.reset()
 		engine.touchScreen.reset()
+		//Teclas ainda seguradas da cena anterior nao disparam na nova
+		engine.input.suppressHeldKeys()
 
 		p.level.initScene()
 		p.level.onEnter()

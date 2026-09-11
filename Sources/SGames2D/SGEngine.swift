@@ -22,6 +22,17 @@ public final class SGEngine
 	public let touchScreen = SGTouchScreen()
 	public let accelerometer = SGAccelerometer()
 	public let gyroscope = SGGyroscope()
+
+	//Entrada por ACOES (Fase 5): o host e as fontes escrevem em `input`, o
+	//motor congela o snapshot por passo, as cenas leem por `inputMap`
+	public let input = SGInputState()
+	public var inputMap = SGInputMap.standard()
+	public var inputSources: [SGInputSource] = []
+	public var haptics: SGHaptics = SGNoopHaptics()
+	public var snapshot: SGInputSnapshot { return input.snapshot }
+
+	//A acao "voltar" global: a cena pode consumir (onBack), senao desempilha
+	public var handlesBackAction = true
 	//Cenas por chave, com fila de troca, pilha e pre-carga (Fase 4)
 	public private(set) lazy var scenes = SGSceneManager(engine: self)
 	public var currentLevel: SGLevel? { return scenes.current }
@@ -186,6 +197,14 @@ public final class SGEngine
 		//entre dois quadros: a cena nova nasce no inicio de um passo
 		scenes.applyPending()
 
+		//As fontes (controle, inclinacao) escrevem o estado deste quadro; o
+		//dedo principal vira o ponteiro do snapshot
+		for source in inputSources
+		{
+			source.poll(into: input)
+		}
+		syncPointer()
+
 		var firstStep = true
 		let steps = loop.advance(delta)
 		{
@@ -224,10 +243,18 @@ public final class SGEngine
 		if firstOfFrame
 		{
 			touchScreen.beginFrame()
+			input.beginFrame()
 		}
 		else
 		{
 			touchScreen.beginStep()
+			input.beginStep()
+		}
+
+		//Acao global "voltar" (botao B, ESC, remoto): a cena consome ou desempilha
+		if handlesBackAction && inputMap.justPressed(.back, input.snapshot)
+		{
+			scenes.handleBack()
 		}
 
 		level.step(SGTimeManager.getDeltaTime())
@@ -245,6 +272,20 @@ public final class SGEngine
 	*Parameters: none
 	*Return: none
 	************************************************************/
+	//O primeiro dedo da SGTouchScreen como ponteiro do snapshot
+	private func syncPointer()
+	{
+		let p = touchScreen.getPosition()
+		if touchScreen.isTouching()
+		{
+			input.onPointerDown(p)
+		}
+		else
+		{
+			input.onPointerUp(p)
+		}
+	}
+
 	private func render()
 	{
 		guard let level = currentLevel else { return }
@@ -321,6 +362,7 @@ public final class SGEngine
 		SGSoundManager.resumeAll()
 		loop.reset()
 		touchScreen.reset()
+		input.reset()
 		scenes.resumeCurrent()
 	}
 

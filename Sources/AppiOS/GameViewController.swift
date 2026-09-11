@@ -18,6 +18,7 @@ final class GameViewController: UIViewController
 	private var surface: SGSurfaceView?
 	private var motion: SGMotionDriver?
 	private var display: SGDisplayLinkDriver?
+	private var gamepad: SGGameControllerDriver?
 	private var lifecycleObservers: [NSObjectProtocol] = []
 
 	override func viewDidLoad()
@@ -88,6 +89,15 @@ final class GameViewController: UIViewController
 		let motion = SGMotionDriver(engine: engine)
 		motion.start()
 		self.motion = motion
+
+		//ENTRADA POR ACOES: inclinacao como stick (tiltX/tiltY), controles
+		//fisicos (MFi/PlayStation/Xbox) e haptica. As cenas so leem acoes.
+		engine.inputMap.bindTilt()
+		engine.inputSources.append(SGTilt(accelerometer: engine.accelerometer))
+		let gamepad = SGGameControllerDriver()
+		engine.inputSources.append(gamepad)
+		self.gamepad = gamepad
+		engine.haptics = SGUIKitHaptics()
 
 		self.engine = engine
 

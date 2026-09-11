@@ -13,6 +13,10 @@ final class CenaMenu: SGLevel
 	private var toc: SGSoundEffect?
 	private var click: SGSoundEffect?
 
+	//NAVEGACAO POR DIRECIONAL/STICK E CONFIRMAR (controle fisico, teclado):
+	//o toque continua valendo; o item focado e o destacado
+	private let foco = SGFocusGroup()
+
 	//LAYOUT: TITULO (761x193) A 1.4x NO TOPO; BOTOES (615x135) A 0.9x EM
 	//QUATRO LINHAS DE 160 A PARTIR DE y=400
 	private let tituloY = 150.0
@@ -53,6 +57,25 @@ final class CenaMenu: SGLevel
 
 		//SPRITE DA MIRA
 		mira = createSprite(Resources.image("mira"), 1, 1)
+
+		//O GRUPO DE FOCO SOBRE OS BOTOES
+		foco.setItems(vetButtons)
+		foco.onFocusChange = { [weak self] _ in self?.toc?.play() }
+		foco.onActivate = { [weak self] index in self?.seleciona(index) }
+	}
+
+	private func seleciona(_ index: Int)
+	{
+		click?.play()
+		gameManager?.haptics.play(.selection)
+
+		switch index
+		{
+		case 0: irParaCena(.game)
+		case 1: irParaCena(.controles)
+		case 2: irParaCena(.creditos)
+		default: gameManager?.quit()
+		}
 	}
 
 	override func execute()
@@ -62,42 +85,21 @@ final class CenaMenu: SGLevel
 		//A MIRA SEGUE O DEDO (a posicao persiste o ultimo ponto tocado)
 		mira.position = touch.getPosition()
 
-		//UM TOQUE CURTO SELECIONA O BOTAO SOB ELE
-		let tocou = touch.tapped()
-		let pontoToque = touch.getTapPosition()
+		//DIRECIONAL/STICK MOVEM O FOCO, "confirmar" ATIVA; O DEDO QUE PASSA
+		//SOBRE UM BOTAO TAMBEM O FOCA
+		foco.update(actions, input, SGTimeManager.getDeltaTime())
 
-		//TESTA EVENTOS COM OS BOTOES
+		//UM TOQUE CURTO SELECIONA O BOTAO SOB ELE
+		if touch.tapped(), let index = vetButtons.firstIndex(where: { $0.contains(touch.getTapPosition()) })
+		{
+			seleciona(index)
+			return
+		}
+
+		//DESTACA O BOTAO FOCADO
 		for index in 0 ..< vetButtons.count
 		{
-			let botao = vetButtons[index]
-
-			//DESTACA O BOTAO SOB A MIRA
-			if botao.collide(mira)
-			{
-				if botao.getCurrentAnimationIndex() != 1
-				{
-					botao.setCurrentAnimation(1)
-					toc?.play()
-				}
-			}
-			else
-			{
-				botao.setCurrentAnimation(0)
-			}
-
-			//SELECIONA NO TOQUE, PELA POSICAO DO TOQUE
-			if tocou && botao.contains(pontoToque)
-			{
-				click?.play()
-
-				switch index
-				{
-				case 0: irParaCena(.game); return
-				case 1: irParaCena(.controles); return
-				case 2: irParaCena(.creditos); return
-				default: gameManager?.quit(); return
-				}
-			}
+			vetButtons[index].setCurrentAnimation(index == foco.focusedIndex ? 1 : 0)
 		}
 	}
 }
