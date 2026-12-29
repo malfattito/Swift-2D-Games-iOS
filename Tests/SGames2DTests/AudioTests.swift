@@ -116,7 +116,8 @@ final class AudioTests: XCTestCase
 		//Uma onda que cabe inteira em 100 amostras: a emenda nao pode saltar
 		let wave = SGAudioSamples(frames: 100)
 		{
-			let v = Int16(sin(2 * .pi * Double($0) / 100) * 16000)
+			let angle: Double = 2 * Double.pi * Double($0) / 100
+			let v = Int16(sin(angle) * 16000)
 			return (v, v)
 		}
 		let loop = effect(wave)
@@ -124,7 +125,8 @@ final class AudioTests: XCTestCase
 		loop.loop()
 		hear(5000)
 		let largest = zip(left, left.dropFirst()).map { abs($0 - $1) }.max() ?? 1
-		XCTAssertLessThan(largest, Float(2 * Double.pi * 1.37 / 100 * 0.49), "nenhum degrau maior que a inclinacao da onda")
+		let slope: Double = 2 * Double.pi * 1.37 / 100
+		XCTAssertLessThan(largest, Float(slope * 0.49), "nenhum degrau maior que a inclinacao da onda")
 		XCTAssertTrue(loop.isPlaying)
 		loop.loop()
 		hear(256)

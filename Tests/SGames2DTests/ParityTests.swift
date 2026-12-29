@@ -210,9 +210,16 @@ final class ParityTests: XCTestCase
 		drawTinted(SGCoreGraphicsRenderer(window: window))
 		let image = try XCTUnwrap(window.context.makeImage())
 		let pixels = try XCTUnwrap(SGImage(cgImage: image).readRGBA())
-		let colors = stride(from: 0, to: pixels.count, by: 4).map { [Int(pixels[$0]), Int(pixels[$0 + 1]), Int(pixels[$0 + 2])] }
-		XCTAssertEqual(colors.filter { $0[0] > 250 && abs($0[1] - 128) < 4 && $0[2] < 4 }.count, 32, "metade laranja")
-		XCTAssertEqual(colors.filter { $0[0] < 4 && $0[2] > 250 }.count, 32, "o transparente continua transparente")
+		var orange = 0
+		var blue = 0
+		for i in stride(from: 0, to: pixels.count, by: 4)
+		{
+			let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+			if r > 250 && b < 4 && abs(g - 128) < 4 { orange += 1 }
+			if r < 4 && b > 250 { blue += 1 }
+		}
+		XCTAssertEqual(orange, 32, "metade laranja")
+		XCTAssertEqual(blue, 32, "o transparente continua transparente")
 	}
 
 	func testTintaMultiplicaACorNoMetal() throws
