@@ -48,7 +48,7 @@ public final class SGRigidBody: SGBehavior
 		velocity += (acceleration + gravity) * dt
 		if drag > 0
 		{
-			velocity = velocity * exp(-drag * dt)
+			velocity *= exp(-drag * dt)
 		}
 		velocity = velocity.clampedLength(maxSpeed)
 		node.position += velocity * dt

@@ -63,10 +63,14 @@ public enum SGText
 			return line
 		}
 
-		let attributes: [NSAttributedString.Key: Any] = [
+		var attributes: [NSAttributedString.Key: Any] = [
 			.init(kCTFontAttributeName as String): font(for: style),
 			.init(kCTForegroundColorAttributeName as String): style.color.cgColor
 		]
+		if style.letterSpacing != 0
+		{
+			attributes[.init(kCTKernAttributeName as String)] = style.letterSpacing
+		}
 		let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
 
 		if lines.count >= maxLines

@@ -108,7 +108,7 @@ public final class SGRecordingRenderer: SGRenderer
 	// ---- desenho --------------------------------------------------------------
 
 	public func drawImage(_ texture: SGImage, source: CGRect, position: SGVector2D, anchor: SGVector2D,
-	                      scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double)
+	                      scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double, tint: SGColor?)
 	{
 		var parts = [texture.id, "src=\(SGDrawListFormat.rect(source))",
 		             "at=\(SGDrawListFormat.vector(position))", "anchor=\(SGDrawListFormat.vector(anchor))"]
@@ -117,6 +117,7 @@ public final class SGRecordingRenderer: SGRenderer
 		if flipX { parts.append("flipX") }
 		if flipY { parts.append("flipY") }
 		if opacity != 1 { parts.append("opacity=\(SGDrawListFormat.number(opacity))") }
+		if let tint = tint { parts.append("tint=\(SGDrawListFormat.color(tint))") }
 		record(.image, parts.joined(separator: " "), textureId: texture.id)
 	}
 

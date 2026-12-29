@@ -35,6 +35,14 @@ public final class SGTileLayer: SGNode
 	public var scrollSpeed = SGVector2D.zero
 	public var opacity = 1.0
 	public var actors: [SGNode] = []
+	//Pinta o que pertence ao chao, no espaco da camada: um alvo no asfalto,
+	//uma marca de pneu, uma sombra. Chamado depois do chao e antes dos predios
+	//e dos atores, entao os dois a cobrem. Vale nas projecoes que desenham o
+	//chao de uma vez (ortogonal e top-down); a isometrica mistura chao e
+	//altura faixa por faixa, e ali uma marca e um ator. O que empilhar no
+	//renderer tem de desempilhar.
+	public var groundPainter: ((SGTileLayer, SGRenderer) -> Void)?
+
 	//Os atores sao atualizados pela camada (Dart); a API herdada os deixa
 	//com a cena (vetSprites), entao desliga isto
 	public var updatesActors = true
@@ -360,6 +368,7 @@ public final class SGTileLayer: SGNode
 	public func free()
 	{
 		actors.removeAll()
+		groundPainter = nil
 		gameManager = nil
 	}
 }

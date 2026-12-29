@@ -29,6 +29,8 @@ public final class SGSprite: SGNode, SGFocusable
 	//Ancora do quadro em fracao (0.5, 0.5 = centro, como o JGSprite)
 	public var anchor = SGVector2D.half
 	public var opacity = 1.0
+	//Multiplica a cor da arte; nil desenha como ela e
+	public var tint: SGColor?
 
 	//Quadro fixo, usado quando o sprite nao tem animacoes
 	public var frame = 0
@@ -121,6 +123,8 @@ public final class SGSprite: SGNode, SGFocusable
 
 	public func setMirror(_ mirror: Bool) { self.mirror = mirror }
 	public func getMirror() -> Bool { return mirror }
+	public var flipX: Bool { get { return mirror } set { mirror = newValue } }
+	public var flipY = false
 
 	/***********************************************************
 	*Name: addAnimation
@@ -284,7 +288,7 @@ public final class SGSprite: SGNode, SGFocusable
 
 		renderer.drawImage(image, source: frameRect(getRenderFrameIndex()), position: .zero,
 		                   anchor: anchor, scale: .one, rotation: 0,
-		                   flipX: mirror, flipY: false, opacity: opacity)
+		                   flipX: mirror, flipY: flipY, opacity: opacity, tint: tint)
 	}
 
 	//Sem filhos, o sprite e uma unica chamada de desenho com a sua
@@ -295,7 +299,7 @@ public final class SGSprite: SGNode, SGFocusable
 
 		renderer.drawImage(image, source: frameRect(getRenderFrameIndex()), position: transform.position,
 		                   anchor: anchor, scale: transform.scale, rotation: transform.rotation,
-		                   flipX: mirror, flipY: false, opacity: opacity)
+		                   flipX: mirror, flipY: flipY, opacity: opacity, tint: tint)
 		return true
 	}
 
@@ -343,5 +347,35 @@ public final class SGSprite: SGNode, SGFocusable
 
 		return abs(position.x - sprite.position.x) < (halfWidth + otherHalfWidth) &&
 		       abs(position.y - sprite.position.y) < (halfHeight + otherHalfHeight)
+	}
+
+	//Circulos em volta dos quadros: a maior meia-medida de cada um
+	public func collideCircle(_ sprite: SGSprite) -> Bool
+	{
+		let mine = bounds
+		let theirs = sprite.bounds
+		let reach = (max(mine.width, mine.height) + max(theirs.width, theirs.height)) / 2
+		let d = position - sprite.position
+		return d.dot(d) < reach * reach
+	}
+
+	//O quadro girado com o sprite, para colidir sem o ar dos cantos
+	public var orientedBounds: SGObb
+	{
+		return SGObb(bounds, rotation: rotation)
+	}
+
+	/***********************************************************
+	*Name: collides
+	*Description: a caixa do sprite toca uma celula preenchida da camada?
+	*             Os dois precisam ter o mesmo pai. `box` troca a caixa do
+	*             quadro quando a arte e menor que ele; `isSolid` diz quais
+	*             quadros da folha contam.
+	*Parameters: SGTileLayer, SGAabb?, ((Int) -> Bool)?
+	*Return: Bool
+	************************************************************/
+	public func collides(with layer: SGTileLayer, box: SGAabb? = nil, isSolid: ((Int) -> Bool)? = nil) -> Bool
+	{
+		return layer.overlapsBox((box ?? bounds).translated(-layer.position), isSolid: isSolid)
 	}
 }

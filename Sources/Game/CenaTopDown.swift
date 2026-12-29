@@ -125,7 +125,10 @@ final class CenaTopDown: SGLevel
 		dirige(SGTimeManager.getDeltaTime())
 		if let carro = carro
 		{
-			camera?.follow(carro.position, smoothing: 0.18)
+			//A MIRA VAI A FRENTE DO CARRO, SENAO ELE CORRE COLADO NA BORDA DE TRAS
+			let velocidadeNoMundo = SGVector2D(cos(rumo), sin(rumo)) * velocidade
+			let antecipacao = SGCamera.steadyLead(smoothing: 0.18, dt: SGTimeManager.getDeltaTime())
+			camera?.follow(carro.position, smoothing: 0.18, velocity: velocidadeNoMundo, lead: antecipacao)
 		}
 	}
 

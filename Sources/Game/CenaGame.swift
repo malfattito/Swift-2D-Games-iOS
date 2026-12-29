@@ -319,12 +319,9 @@ final class CenaGame: SGLevel
 
 	private func updateExplosoes()
 	{
-		for explosao in vetExplosoes
+		for explosao in vetExplosoes where explosao.getCurrentAnimation()?.isEnded() ?? false
 		{
-			if explosao.getCurrentAnimation()?.isEnded() ?? false
-			{
-				explosao.visible = false
-			}
+			explosao.visible = false
 		}
 	}
 

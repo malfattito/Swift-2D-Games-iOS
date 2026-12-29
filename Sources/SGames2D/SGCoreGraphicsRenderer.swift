@@ -33,6 +33,8 @@ public final class SGCoreGraphicsRenderer: SGRenderer
 	{
 		let texture: ObjectIdentifier
 		let x: Int, y: Int, w: Int, h: Int
+		//0 = sem tinta; senao 0xFFRRGGBB
+		let tint: UInt32
 	}
 
 	private var frames: [FrameKey: CGImage] = [:]
@@ -150,34 +152,71 @@ public final class SGCoreGraphicsRenderer: SGRenderer
 	}
 
 	//Quadro recortado e pre-invertido (o contexto e y-para-baixo)
-	private func frame(_ texture: SGImage, _ source: CGRect) -> CGImage?
+	private func frame(_ texture: SGImage, _ source: CGRect, tint: SGColor? = nil) -> CGImage?
 	{
 		let key = FrameKey(texture: ObjectIdentifier(texture),
 		                   x: Int(source.minX.rounded()), y: Int(source.minY.rounded()),
-		                   w: Int(source.width.rounded()), h: Int(source.height.rounded()))
+		                   w: Int(source.width.rounded()), h: Int(source.height.rounded()),
+		                   tint: tint.map { $0.withAlpha(1).argb } ?? 0)
 		if let cached = frames[key]
 		{
 			return cached
 		}
 
 		guard let crop = texture.frame(source) else { return nil }
-		let flipped = SGImage.flippedVertically(crop)
+		let upright = tint.map { SGCoreGraphicsRenderer.tinted(crop, $0) } ?? crop
+		let flipped = SGImage.flippedVertically(upright)
+		if tint != nil { forgetOldTints() }
 		frames[key] = flipped
 		return flipped
+	}
+
+	//Uma tinta que muda a cada quadro (um brilho que pulsa) faria o cache
+	//crescer sem fim: passado o teto, os quadros tingidos saem
+	private static let maxTinted = 256
+	private var tintedCount = 0
+
+	private func forgetOldTints()
+	{
+		tintedCount += 1
+		if tintedCount <= SGCoreGraphicsRenderer.maxTinted { return }
+		frames = frames.filter { $0.key.tint == 0 }
+		tintedCount = 1
+	}
+
+	//A imagem com a cor de cada pixel multiplicada pela tinta, alpha intacto
+	private static func tinted(_ image: CGImage, _ tint: SGColor) -> CGImage
+	{
+		let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+		guard let g = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+		                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+		else
+		{
+			return image
+		}
+		g.draw(image, in: rect)
+		g.setBlendMode(.multiply)
+		g.setFillColor(tint.withAlpha(1).cgColor)
+		g.fill(rect)
+		g.setBlendMode(.destinationIn)
+		g.draw(image, in: rect)
+		return g.makeImage() ?? image
 	}
 
 	public func clearCache()
 	{
 		frames.removeAll()
+		tintedCount = 0
 	}
 
 	public func drawImage(_ texture: SGImage, source: CGRect, position: SGVector2D, anchor: SGVector2D,
-	                      scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double)
+	                      scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double, tint: SGColor?)
 	{
 		let bounds = imageBounds(source: source, position: position, anchor: anchor, scale: scale, rotation: rotation)
-		guard isVisible(bounds), let image = frame(texture, source) else { return }
+		guard isVisible(bounds), let image = frame(texture, source, tint: tint) else { return }
 
 		imageCalls += 1
+		let opacity = opacity * (tint?.alpha ?? 1)
 		let w = Double(source.width)
 		let h = Double(source.height)
 		let local = CGAffineTransform.compose(x: position.x, y: position.y, rotation: rotation,

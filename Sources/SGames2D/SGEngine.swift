@@ -73,6 +73,7 @@ public final class SGEngine
 
 	public private(set) var isRunning = false
 	public private(set) var isPaused = false
+	private var sceneJustEntered = false
 
 	//Overlay de estatisticas, ligado por SG_STATS=1 no ambiente (ou por
 	//showStats em tempo de execucao)
@@ -193,7 +194,14 @@ public final class SGEngine
 		}
 
 		let workStart = clock.now()
-		let delta = min(maxFrameDelta, max(0, frameDelta))
+
+		//O quadro em que uma cena entra e longo: ela monta seus objetos e tudo
+		//e desenhado pela primeira vez. Recuperar esse tempo adiantaria as
+		//animacoes varios passos antes de algo ter sido visto, entao o primeiro
+		//intervalo de uma cena vale no maximo um passo.
+		let longest = sceneJustEntered ? loop.fixedDeltaTime : maxFrameDelta
+		sceneJustEntered = false
+		let delta = min(longest, max(0, frameDelta))
 
 		//A SUPERFICIE MANDA O TAMANHO DELA (no iOS, a tela inteira). A TROCA DO
 		//BACK BUFFER ACONTECE AQUI, ENTRE DOIS QUADROS, NUNCA NO MEIO DE UM; O
@@ -206,7 +214,7 @@ public final class SGEngine
 
 		//A troca pedida no quadro anterior (e ja pre-carregada) acontece aqui,
 		//entre dois quadros: a cena nova nasce no inicio de um passo
-		scenes.applyPending()
+		sceneJustEntered = scenes.applyPending()
 
 		//As fontes (controle, inclinacao) escrevem o estado deste quadro; o
 		//dedo principal vira o ponteiro do snapshot

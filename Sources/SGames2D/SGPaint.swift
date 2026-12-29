@@ -45,9 +45,11 @@ public struct SGTextStyle: Equatable, Hashable
 	public var bold: Bool
 	public var italic: Bool
 	public var align: SGTextAlign
+	//Espaco a mais entre letras, em unidades de design
+	public var letterSpacing: Double
 
 	public init(fontSize: Double = 24, color: SGColor = .white, fontFamily: String? = nil,
-	            bold: Bool = false, italic: Bool = false, align: SGTextAlign = .left)
+	            bold: Bool = false, italic: Bool = false, align: SGTextAlign = .left, letterSpacing: Double = 0)
 	{
 		self.fontSize = fontSize
 		self.color = color
@@ -55,6 +57,7 @@ public struct SGTextStyle: Equatable, Hashable
 		self.bold = bold
 		self.italic = italic
 		self.align = align
+		self.letterSpacing = letterSpacing
 	}
 
 	//Os mesmos presets do motor Dart (regras de UI a 3 metros: HUD >= 32)
@@ -64,19 +67,21 @@ public struct SGTextStyle: Equatable, Hashable
 	public static let caption = SGTextStyle(fontSize: 24)
 
 	public func with(fontSize: Double? = nil, color: SGColor? = nil, bold: Bool? = nil,
-	                 italic: Bool? = nil, align: SGTextAlign? = nil, fontFamily: String?? = nil) -> SGTextStyle
+	                 italic: Bool? = nil, align: SGTextAlign? = nil, fontFamily: String?? = nil,
+	                 letterSpacing: Double? = nil) -> SGTextStyle
 	{
 		return SGTextStyle(fontSize: fontSize ?? self.fontSize,
 		                   color: color ?? self.color,
 		                   fontFamily: fontFamily ?? self.fontFamily,
 		                   bold: bold ?? self.bold,
 		                   italic: italic ?? self.italic,
-		                   align: align ?? self.align)
+		                   align: align ?? self.align,
+		                   letterSpacing: letterSpacing ?? self.letterSpacing)
 	}
 
 	public func hash(into hasher: inout Hasher)
 	{
 		hasher.combine(fontSize); hasher.combine(color.argb); hasher.combine(fontFamily)
-		hasher.combine(bold); hasher.combine(italic); hasher.combine(align)
+		hasher.combine(bold); hasher.combine(italic); hasher.combine(align); hasher.combine(letterSpacing)
 	}
 }

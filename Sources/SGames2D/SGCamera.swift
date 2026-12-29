@@ -132,11 +132,32 @@ public final class SGCamera
 		snap()
 	}
 
-	//Aproxima-se do alvo; smoothing 1 = gruda, 0.1 = suave
-	public func follow(_ target: SGVector2D, smoothing: Double = 1)
+	/***********************************************************
+	*Name: follow
+	*Description: anda uma fracao do caminho ate o alvo; smoothing 1 gruda,
+	*             0.1 e suave. Uma camera que so persegue fica para tras de
+	*             quem ela segue, e um carro veloz aparece colado na borda de
+	*             tras da tela. `lead` e um tempo: a mira vai para onde o alvo
+	*             estara daqui a tantos segundos (target + velocity * lead).
+	*             SGCamera.steadyLead da o que anula o atraso exatamente
+	*             enquanto o alvo mantem o rumo; mais que isso mostra mais da
+	*             estrada a frente.
+	*Parameters: SGVector2D, Double, SGVector2D, TimeInterval
+	*Return: none
+	************************************************************/
+	public func follow(_ target: SGVector2D, smoothing: Double = 1, velocity: SGVector2D = .zero, lead: TimeInterval = 0)
 	{
-		position = position.lerp(target, min(1, max(0, smoothing)))
+		let aim = lead == 0 ? target : target + velocity * lead
+		position = position.lerp(aim, min(1, max(0, smoothing)))
 		applyBounds()
+	}
+
+	//A antecipacao que cancela o atraso de um follow com esta suavizacao,
+	//chamado uma vez por passo de `dt` segundos
+	public static func steadyLead(smoothing: Double, dt: TimeInterval) -> TimeInterval
+	{
+		let s = min(1, max(1e-6, smoothing))
+		return dt * (1 - s) / s
 	}
 
 	public func reset()

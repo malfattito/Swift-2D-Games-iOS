@@ -43,6 +43,11 @@ public struct SGInputSnapshot
 	public let axes: [SGInputAxis: Double]
 	public let pointer: SGPointerState
 
+	//O que foi digitado neste quadro (teclado fisico), para nomes e recordes
+	public var text = ""
+
+	public var anyKeyJustPressed: Bool { return !justPressed.isEmpty }
+
 	public static let empty = SGInputSnapshot(down: [], justPressed: [], justReleased: [], axes: [:], pointer: SGPointerState())
 
 	public func isDown(_ key: SGInputKey) -> Bool { return down.contains(key) }
@@ -53,7 +58,7 @@ public struct SGInputSnapshot
 	//O mesmo estado sem as bordas (os passos seguintes do quadro)
 	public var withoutEdges: SGInputSnapshot
 	{
-		if justPressed.isEmpty && justReleased.isEmpty && !pointer.justPressed && !pointer.justReleased
+		if justPressed.isEmpty && justReleased.isEmpty && text.isEmpty && !pointer.justPressed && !pointer.justReleased
 		{
 			return self
 		}
@@ -77,6 +82,7 @@ public final class SGInputState
 	private var releasedPending: Set<SGInputKey> = []
 	private var suppressed: Set<SGInputKey> = []
 	private var axes: [SGInputAxis: Double] = [:]
+	private var textPending = ""
 
 	private var pointerPosition = SGVector2D.zero
 	private var pointerDown = false
@@ -111,6 +117,11 @@ public final class SGInputState
 	public func setKey(_ key: SGInputKey, down: Bool)
 	{
 		if down { onKeyDown(key) } else { onKeyUp(key) }
+	}
+
+	public func onText(_ text: String)
+	{
+		textPending += text
 	}
 
 	public func onAxis(_ axis: SGInputAxis, _ value: Double)
@@ -156,6 +167,8 @@ public final class SGInputState
 		                           pointer: SGPointerState(position: pointerPosition, isDown: pointerDown,
 		                                                   justPressed: pointerPressedPending,
 		                                                   justReleased: pointerReleasedPending))
+		snapshot.text = textPending
+		textPending = ""
 		pressedPending.removeAll()
 		releasedPending.removeAll()
 		pointerPressedPending = false
@@ -172,6 +185,7 @@ public final class SGInputState
 	public func suppressHeldKeys()
 	{
 		suppressed = held
+		textPending = ""
 		pressedPending.removeAll()
 		pointerPressedPending = false
 	}
@@ -183,6 +197,7 @@ public final class SGInputState
 		releasedPending.removeAll()
 		suppressed.removeAll()
 		axes.removeAll()
+		textPending = ""
 		pointerDown = false
 		pointerPressedPending = false
 		pointerReleasedPending = false

@@ -181,8 +181,22 @@ public final class SGSurfaceViewMac: NSView, SGRenderSurface
 		input?.capabilities.hasKeyboard = true
 	}
 
+	//So o que se le: controles e as teclas de funcao (area privada) ficam fora
+	static func printable(_ characters: String?) -> String
+	{
+		let kept = (characters ?? "").unicodeScalars.filter
+		{
+			!CharacterSet.controlCharacters.contains($0) && !(0xF700 ... 0xF8FF).contains($0.value)
+		}
+		return String(String.UnicodeScalarView(kept))
+	}
+
 	public override func keyDown(with event: NSEvent)
 	{
+		if event.modifierFlags.isDisjoint(with: [.command, .control])
+		{
+			input?.onText(SGSurfaceViewMac.printable(event.characters))
+		}
 		if event.isARepeat { return }
 		handleKey(code: event.keyCode, down: true)
 	}

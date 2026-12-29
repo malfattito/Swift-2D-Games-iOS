@@ -31,6 +31,8 @@ extension SGVector2D: Equatable
 	public static prefix func - (a: SGVector2D) -> SGVector2D { return SGVector2D(-a.x, -a.y) }
 	public static func += (a: inout SGVector2D, b: SGVector2D) { a = a + b }
 	public static func -= (a: inout SGVector2D, b: SGVector2D) { a = a - b }
+	public static func *= (a: inout SGVector2D, s: Double) { a = a * s }
+	public static func /= (a: inout SGVector2D, s: Double) { a = a / s }
 
 	public var length: Double { return (x * x + y * y).squareRoot() }
 

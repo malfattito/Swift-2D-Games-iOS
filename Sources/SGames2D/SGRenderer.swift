@@ -33,9 +33,10 @@ public protocol SGRenderer: AnyObject
 	var cullRect: CGRect { get }
 
 	//Um quadro (source) da textura, ancorado em position (anchor em fracao
-	//do quadro), escalado, girado, espelhado e com opacidade
+	//do quadro), escalado, girado, espelhado e com opacidade; tint multiplica
+	//a cor de cada pixel (o alpha dele conta como mais opacidade)
 	func drawImage(_ texture: SGImage, source: CGRect, position: SGVector2D, anchor: SGVector2D,
-	               scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double)
+	               scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double, tint: SGColor?)
 
 	//Um quadro esticado num retangulo (tiles)
 	func drawImageRect(_ texture: SGImage, source: CGRect, destination: CGRect, opacity: Double)
@@ -65,10 +66,10 @@ extension SGRenderer
 
 	public func drawImage(_ texture: SGImage, source: CGRect, position: SGVector2D, anchor: SGVector2D = .half,
 	                      scale: SGVector2D = .one, rotation: Double = 0, flipX: Bool = false,
-	                      flipY: Bool = false, opacity: Double = 1)
+	                      flipY: Bool = false, opacity: Double = 1, tint: SGColor? = nil)
 	{
 		drawImage(texture, source: source, position: position, anchor: anchor, scale: scale,
-		          rotation: rotation, flipX: flipX, flipY: flipY, opacity: opacity)
+		          rotation: rotation, flipX: flipX, flipY: flipY, opacity: opacity, tint: tint)
 	}
 
 	public func drawImageRect(_ texture: SGImage, source: CGRect, destination: CGRect, opacity: Double = 1)

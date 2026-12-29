@@ -633,9 +633,17 @@ public final class SGMetalRenderer: SGRenderer
 		return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 	}
 
+	private struct Ear
+	{
+		let position: Int
+		let a: Int
+		let b: Int
+		let c: Int
+	}
+
 	//Uma orelha: vertice convexo cujo triangulo com os vizinhos nao contem
 	//outro vertice do poligono (o que sobra dele)
-	private static func ear(_ points: [SGVector2D], _ indices: [Int]) -> (position: Int, a: Int, b: Int, c: Int)?
+	private static func ear(_ points: [SGVector2D], _ indices: [Int]) -> Ear?
 	{
 		for i in 0 ..< indices.count
 		{
@@ -651,7 +659,7 @@ public final class SGMetalRenderer: SGRenderer
 				j != ia && j != ib && j != ic
 					&& cross(a, b, points[j]) > 1e-9 && cross(b, c, points[j]) > 1e-9 && cross(c, a, points[j]) > 1e-9
 			}
-			if !blocked { return (i, ia, ib, ic) }
+			if !blocked { return Ear(position: i, a: ia, b: ib, c: ic) }
 		}
 		return nil
 	}
@@ -763,7 +771,7 @@ public final class SGMetalRenderer: SGRenderer
 	// ---- imagens -------------------------------------------------------------------------
 
 	public func drawImage(_ texture: SGImage, source: CGRect, position: SGVector2D, anchor: SGVector2D,
-	                      scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double)
+	                      scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double, tint: SGColor?)
 	{
 		let bounds = imageBounds(source: source, position: position, anchor: anchor, scale: scale, rotation: rotation)
 		guard isVisible(bounds), let tex = self.texture(for: texture) else { return }
@@ -774,7 +782,7 @@ public final class SGMetalRenderer: SGRenderer
 		                                      scaleX: scale.x * (flipX ? -1 : 1), scaleY: scale.y * (flipY ? -1 : 1))
 		let linear = samplesLinear(sourceSize: source.size, designSize: source.size, local.concatenating(stack.current))
 		appendQuad(texture: tex, CGRect(x: -anchor.x * w, y: -anchor.y * h, width: w, height: h),
-		           uv: uvRect(source, tex, linear: linear), color: .white, opacity: opacity, local: local, linear: linear)
+		           uv: uvRect(source, tex, linear: linear), color: tint ?? .white, opacity: opacity, local: local, linear: linear)
 	}
 
 	public func drawImageRect(_ texture: SGImage, source: CGRect, destination: CGRect, opacity: Double)

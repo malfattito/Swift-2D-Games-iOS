@@ -104,6 +104,7 @@ public final class SGTopDownProjection: SGTileProjection
 	public override func render(_ layer: SGTileLayer, _ renderer: SGRenderer, _ visible: CGRect)
 	{
 		floor.renderTiles(layer, renderer, visible)
+		layer.groundPainter?(layer, renderer)
 
 		let tallest = layer.maxElevation
 		if tallest == 0 && layer.actors.isEmpty { return }

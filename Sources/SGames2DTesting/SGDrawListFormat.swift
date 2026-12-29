@@ -60,6 +60,7 @@ public enum SGDrawListFormat
 		if s.bold { parts.append("bold") }
 		if s.italic { parts.append("italic") }
 		if let family = s.fontFamily { parts.append(family) }
+		if s.letterSpacing != 0 { parts.append("spacing=\(number(s.letterSpacing))") }
 		return "style(\(parts.joined(separator: " ")))"
 	}
 

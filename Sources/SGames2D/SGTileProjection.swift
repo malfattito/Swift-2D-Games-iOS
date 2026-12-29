@@ -161,6 +161,7 @@ public final class SGOrthoProjection: SGTileProjection
 	public override func render(_ layer: SGTileLayer, _ renderer: SGRenderer, _ visible: CGRect)
 	{
 		renderTiles(layer, renderer, visible)
+		layer.groundPainter?(layer, renderer)
 		renderActors(layer, renderer)
 	}
 
