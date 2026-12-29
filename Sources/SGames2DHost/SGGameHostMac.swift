@@ -52,7 +52,7 @@ public final class SGGameHostMac
 		}
 
 		gamepad = SGGameControllerDriver()
-		display = SGDisplayLinkDriver(engine: engine)
+		display = SGDisplayLinkDriver(engine: engine, view: surface)
 		engine.inputSources.append(gamepad)
 
 		configure(engine)

@@ -7,21 +7,25 @@
 *             (ProMotion); the logic rate does not change. stop() pauses the
 *             callbacks (app in the background); start() resumes and the
 *             first delta after a stop is one display period, not the gap.
+*             On a Mac the link belongs to the game view and follows it from
+*             one display to another; before macOS 14 there is no such link
+*             and a 60 Hz timer stands in for it.
 *Author: Silvano Malfatti
 ************************************************************************/
 
 import Foundation
 import SGames2D
-#if os(iOS) || os(tvOS)
 import QuartzCore
+#if os(macOS)
+import AppKit
 #endif
 
 public final class SGDisplayLinkDriver
 {
 	private weak var engine: SGEngine?
 
-	#if os(iOS) || os(tvOS)
 	//O CADisplayLink retem o alvo: um proxy fraco evita o ciclo com o driver
+	@available(macOS 14.0, *)
 	private final class Target: NSObject
 	{
 		weak var driver: SGDisplayLinkDriver?
@@ -32,13 +36,14 @@ public final class SGDisplayLinkDriver
 		}
 	}
 
-	private var link: CADisplayLink?
+	//CADisplayLink; o tipo so existe no Mac a partir do 14
+	private var link: AnyObject?
 	private var lastTimestamp: CFTimeInterval = 0
-	#endif
 
 	#if os(macOS)
-	//No macOS 13 nao ha CADisplayLink de view: um Timer no run loop principal
-	//a 60 Hz (o passo fixo do motor absorve o jitter)
+	private weak var view: NSView?
+	//Sem a view, ou no macOS 13: um Timer no run loop principal. Ele acorda
+	//com ate 4 ms de erro para cada lado, que o passo fixo absorve
 	private var timer: Timer?
 	private var lastTime: TimeInterval = 0
 	public var timerFrameRate: Double = 60
@@ -48,6 +53,14 @@ public final class SGDisplayLinkDriver
 	{
 		self.engine = engine
 	}
+
+	#if os(macOS)
+	public init(engine: SGEngine, view: NSView)
+	{
+		self.engine = engine
+		self.view = view
+	}
+	#endif
 
 	deinit
 	{
@@ -69,20 +82,18 @@ public final class SGDisplayLinkDriver
 		let target = Target()
 		target.driver = self
 
-		let link = CADisplayLink(target: target, selector: #selector(Target.onFrame(_:)))
-		if #available(iOS 15.0, tvOS 15.0, *)
-		{
-			link.preferredFrameRateRange = CAFrameRateRange(minimum: frameRate.lowerBound,
-			                                                maximum: frameRate.upperBound,
-			                                                preferred: preferred)
-		}
-		lastTimestamp = 0
-		link.add(to: .main, forMode: .common)
-		self.link = link
+		run(CADisplayLink(target: target, selector: #selector(Target.onFrame(_:))), frameRate, preferred)
 		#endif
 
 		#if os(macOS)
-		guard timer == nil else { return }
+		guard timer == nil, link == nil else { return }
+		if #available(macOS 14.0, *), let view = view
+		{
+			let target = Target()
+			target.driver = self
+			run(view.displayLink(target: target, selector: #selector(Target.onFrame(_:))), frameRate, preferred)
+			return
+		}
 		lastTime = 0
 		let t = Timer(timeInterval: 1.0 / max(1, timerFrameRate), repeats: true)
 		{
@@ -98,13 +109,22 @@ public final class SGDisplayLinkDriver
 		#endif
 	}
 
+	@available(macOS 14.0, *)
+	private func run(_ link: CADisplayLink, _ frameRate: ClosedRange<Float>, _ preferred: Float)
+	{
+		link.preferredFrameRateRange = CAFrameRateRange(minimum: frameRate.lowerBound,
+		                                                maximum: frameRate.upperBound,
+		                                                preferred: preferred)
+		lastTimestamp = 0
+		link.add(to: .main, forMode: .common)
+		self.link = link
+	}
+
 	public func stop()
 	{
-		#if os(iOS) || os(tvOS)
-		link?.invalidate()
+		if #available(macOS 14.0, *) { (link as? CADisplayLink)?.invalidate() }
 		link = nil
 		lastTimestamp = 0
-		#endif
 
 		#if os(macOS)
 		timer?.invalidate()
@@ -113,7 +133,7 @@ public final class SGDisplayLinkDriver
 		#endif
 	}
 
-	#if os(iOS) || os(tvOS)
+	@available(macOS 14.0, *)
 	private func onFrame(_ link: CADisplayLink)
 	{
 		//Primeiro quadro apos start(): um periodo da tela, nao o tempo parado
@@ -121,5 +141,4 @@ public final class SGDisplayLinkDriver
 		lastTimestamp = link.timestamp
 		engine?.tick(delta)
 	}
-	#endif
 }

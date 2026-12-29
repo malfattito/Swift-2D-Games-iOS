@@ -62,6 +62,9 @@ public final class SGEngine
 		set { services.clock = newValue }
 	}
 
+	//Os sensores do aparelho, congelados por quadro; nada ligado ate alguem pedir
+	public private(set) lazy var sensors = SGSensorState(service: { [unowned self] in self.services.sensors })
+
 	//Medidas do quadro e o governador de qualidade (histerese + estado
 	//termico do aparelho); as cenas leem `quality`
 	public let stats = SGFrameStats()
@@ -223,6 +226,7 @@ public final class SGEngine
 			source.poll(into: input)
 		}
 		syncPointer()
+		sensors.beginFrame()
 
 		var firstStep = true
 		let steps = loop.advance(delta)
@@ -379,6 +383,7 @@ public final class SGEngine
 		guard !isPaused else { return }
 		isPaused = true
 		services.audio.pauseAll()
+		sensors.suspend()
 		scenes.pauseCurrent()
 	}
 
@@ -387,6 +392,7 @@ public final class SGEngine
 		guard isPaused else { return }
 		isPaused = false
 		services.audio.resumeAll()
+		sensors.resume()
 		loop.reset()
 		touchScreen.reset()
 		input.reset()
@@ -396,6 +402,7 @@ public final class SGEngine
 	public func finish()
 	{
 		isRunning = false
+		sensors.disableAll()
 	}
 
 	/***********************************************************

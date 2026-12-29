@@ -79,6 +79,9 @@ public final class SGGameHost
 		engine.inputSources.append(SGTilt(accelerometer: engine.accelerometer))
 		engine.inputSources.append(gamepad)
 		engine.services.haptics = SGUIKitHaptics()
+		#if os(iOS)
+		engine.services.sensors = SGCoreMotionSensors()
+		#endif
 
 		configure(engine)
 
