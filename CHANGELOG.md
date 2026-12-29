@@ -3,6 +3,15 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 2.2.1 — Imagens maiores que o limite da GPU
+
+- O `SGMetalRenderer` divide em páginas a imagem que passa do maior lado de
+  textura da placa (16384 pixels; 8192 nas mais antigas), e sobe cada página
+  na primeira vez que ela é usada (`SGPagedTexture`). Quem desenha não muda
+  nada: vale para sprites, camadas e paredes, e um quadro que atravessa um
+  corte sai inteiro. A folha da MakeMeDev, 768x24480, passa a funcionar.
+- Testes: duas expressões que a máquina da CI não compilava a tempo.
+
 ## 2.2.0 — Paridade com os motores Dart e Java
 
 - **Som pelo misturador do motor** (`SGAudioMixer`): uma saída só do

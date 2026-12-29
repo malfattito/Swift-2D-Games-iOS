@@ -136,7 +136,9 @@ public final class SGMetalRenderer: SGRenderer
 		let descent: Double
 	}
 
-	private var textures: [ObjectIdentifier: MTLTexture] = [:]
+	private var textures: [ObjectIdentifier: SGPagedTexture] = [:]
+	//Maior lado de uma textura; uma imagem alem disso e dividida em paginas
+	private var textureLimit = 16384
 	private var textTextures: [TextKey: TextEntry] = [:]
 	private var textOrder: [TextKey] = []
 	private let maxTextTextures = 256
@@ -279,6 +281,7 @@ public final class SGMetalRenderer: SGRenderer
 		var pixel: [UInt8] = [255, 255, 255, 255]
 		white.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: &pixel, bytesPerRow: 4)
 		whiteTexture = white
+		textureLimit = SGPagedTexture.limit(of: device)
 	}
 
 	// ---- alvos --------------------------------------------------------------------
@@ -678,14 +681,48 @@ public final class SGMetalRenderer: SGRenderer
 			|| Double(designSize.height) * sy < Double(sourceSize.height) - 0.5
 	}
 
-	//Com filtro linear o quadro recua meio texel para nao sangrar o vizinho
-	//da folha (a mesma regra do inset do motor Dart, mas dentro do renderer)
-	private func uvRect(_ source: CGRect, _ tex: MTLTexture, linear: Bool) -> CGRect
+	/***********************************************************
+	*Name: appendImage
+	*Description: a source rectangle onto the parallelogram origin, edge,
+	*             rise, already in design space. With linear sampling the
+	*             source shrinks half a texel so as not to bleed the
+	*             neighbour on the sheet (the Dart engine's inset rule, here
+	*             inside the renderer). A source that crosses a cut of a
+	*             paged texture becomes one quad a page.
+	*Parameters: SGImage, CGRect, SGVector2D, SGVector2D, SGVector2D, SGColor,
+	*            Double, Bool
+	*Return: none
+	************************************************************/
+	private func appendImage(_ image: SGImage, _ source: CGRect, origin: SGVector2D, edge: SGVector2D, rise: SGVector2D,
+	                         color: SGColor, opacity: Double, linear: Bool)
 	{
+		guard source.width > 0, source.height > 0 else { return }
 		var s = source
 		if linear && s.width > 1 && s.height > 1 { s = s.insetBy(dx: 0.5, dy: 0.5) }
-		return CGRect(x: s.minX / CGFloat(tex.width), y: s.minY / CGFloat(tex.height),
-		              width: s.width / CGFloat(tex.width), height: s.height / CGFloat(tex.height))
+
+		texture(for: image).forEachPiece(s)
+		{
+			piece in
+			let a = Double((piece.part.minX - s.minX) / s.width), b = Double((piece.part.maxX - s.minX) / s.width)
+			let c = Double((piece.part.minY - s.minY) / s.height), d = Double((piece.part.maxY - s.minY) / s.height)
+			let p = [origin + edge * a + rise * c, origin + edge * b + rise * c,
+			         origin + edge * b + rise * d, origin + edge * a + rise * d]
+			let u0 = Double(piece.uv.minX), u1 = Double(piece.uv.maxX)
+			let v0 = Double(piece.uv.minY), v1 = Double(piece.uv.maxY)
+			appendDraw(kind: .color, texture: piece.texture,
+			           quad(p, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], color: color, opacity: opacity), linear: linear)
+		}
+	}
+
+	//O mesmo, para um retangulo em espaco local levado pela transformacao
+	private func appendImage(_ image: SGImage, _ source: CGRect, _ rect: CGRect, _ t: CGAffineTransform,
+	                         color: SGColor, opacity: Double, linear: Bool)
+	{
+		let origin = t.apply(SGVector2D(Double(rect.minX), Double(rect.minY)))
+		appendImage(image, source, origin: origin,
+		            edge: t.apply(SGVector2D(Double(rect.maxX), Double(rect.minY))) - origin,
+		            rise: t.apply(SGVector2D(Double(rect.minX), Double(rect.maxY))) - origin,
+		            color: color, opacity: opacity, linear: linear)
 	}
 
 	private func appendDraw(kind: DrawKind, texture: MTLTexture?, _ verts: [Vertex], linear: Bool)
@@ -722,13 +759,20 @@ public final class SGMetalRenderer: SGRenderer
 
 	// ---- texturas ---------------------------------------------------------------------
 
-	private func texture(for image: SGImage) -> MTLTexture?
+	private func texture(for image: SGImage) -> SGPagedTexture
 	{
 		let key = ObjectIdentifier(image)
 		if let cached = textures[key] { return cached }
-		guard let texture = makeTexture(image.cgImage) else { return nil }
+		let texture = SGPagedTexture(image.cgImage, limit: textureLimit) { [unowned self] in self.makeTexture($0) }
 		textures[key] = texture
 		return texture
+	}
+
+	//Para os testes: um limite pequeno divide uma imagem pequena
+	func setTextureLimit(_ limit: Int)
+	{
+		textureLimit = limit
+		clearCache()
 	}
 
 	//CGImage -> textura BGRA premultiplicada, linha 0 no topo
@@ -774,37 +818,35 @@ public final class SGMetalRenderer: SGRenderer
 	                      scale: SGVector2D, rotation: Double, flipX: Bool, flipY: Bool, opacity: Double, tint: SGColor?)
 	{
 		let bounds = imageBounds(source: source, position: position, anchor: anchor, scale: scale, rotation: rotation)
-		guard isVisible(bounds), let tex = self.texture(for: texture) else { return }
+		guard isVisible(bounds) else { return }
 
 		let w = Double(source.width)
 		let h = Double(source.height)
 		let local = CGAffineTransform.compose(x: position.x, y: position.y, rotation: rotation,
 		                                      scaleX: scale.x * (flipX ? -1 : 1), scaleY: scale.y * (flipY ? -1 : 1))
-		let linear = samplesLinear(sourceSize: source.size, designSize: source.size, local.concatenating(stack.current))
-		appendQuad(texture: tex, CGRect(x: -anchor.x * w, y: -anchor.y * h, width: w, height: h),
-		           uv: uvRect(source, tex, linear: linear), color: tint ?? .white, opacity: opacity, local: local, linear: linear)
+		let t = local.concatenating(stack.current)
+		appendImage(texture, source, CGRect(x: -anchor.x * w, y: -anchor.y * h, width: w, height: h), t,
+		            color: tint ?? .white, opacity: opacity,
+		            linear: samplesLinear(sourceSize: source.size, designSize: source.size, t))
 	}
 
 	public func drawImageRect(_ texture: SGImage, source: CGRect, destination: CGRect, opacity: Double)
 	{
-		guard isVisible(destination), let tex = self.texture(for: texture) else { return }
+		guard isVisible(destination) else { return }
 		let linear = samplesLinear(sourceSize: source.size, designSize: destination.size, stack.current)
-		appendQuad(texture: tex, destination, uv: uvRect(source, tex, linear: linear), color: .white, opacity: opacity, linear: linear)
+		appendImage(texture, source, destination, stack.current, color: .white, opacity: opacity, linear: linear)
 	}
 
 	public func drawImageParallelogram(_ texture: SGImage, source: CGRect, origin: SGVector2D,
 	                                   edge: SGVector2D, rise: SGVector2D, opacity: Double)
 	{
 		let bounds = CGRect.boundsOf([origin, origin + edge, origin + rise, origin + edge + rise])
-		guard isVisible(bounds), let tex = self.texture(for: texture) else { return }
+		guard isVisible(bounds) else { return }
 		let t = stack.current
-		let p = [origin, origin + edge, origin + edge + rise, origin + rise].map { t.apply($0) }
 		let linear = samplesLinear(sourceSize: source.size, designSize: CGSize(width: edge.length, height: rise.length), t)
-		let uv = uvRect(source, tex, linear: linear)
-		let u0 = Double(uv.minX), u1 = Double(uv.maxX)
-		let v0 = Double(uv.minY), v1 = Double(uv.maxY)
-		appendDraw(kind: .color, texture: tex, quad(p, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], color: .white, opacity: opacity),
-		           linear: linear)
+		let start = t.apply(origin)
+		appendImage(texture, source, origin: start, edge: t.apply(origin + edge) - start, rise: t.apply(origin + rise) - start,
+		            color: .white, opacity: opacity, linear: linear)
 	}
 
 	// ---- formas ---------------------------------------------------------------------------

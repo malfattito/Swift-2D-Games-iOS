@@ -108,7 +108,9 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   listas de desenho são idênticos. Clips: scissor para retângulo alinhado,
   stencil para o resto. Texto vira textura na escala do dispositivo. Testes
   em `MetalTests` renderizam offscreen e leem pixels (pulam sem GPU). O
-  `swift test` headless continua no CoreGraphics.
+  `swift test` headless continua no CoreGraphics. Imagem maior que o limite da
+  GPU vira páginas (`SGPagedTexture`): desenhe sempre por `appendImage`, nunca
+  por uma textura guardada, ou a folha grande não aparece.
 - **Serviços (Fase 7):** `engine.services` (`SGEngineServices`: `assets`,
   `audio`, `storage`, `haptics`, `clock`, `sensors`) é injetado em `SGEngine(services:)`.
   Nas cenas use `loadSound`/`loadMusic` (referência solta em `free()`),
