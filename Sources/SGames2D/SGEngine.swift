@@ -378,7 +378,7 @@ public final class SGEngine
 	{
 		guard !isPaused else { return }
 		isPaused = true
-		SGSoundManager.pauseAll()
+		services.audio.pauseAll()
 		scenes.pauseCurrent()
 	}
 
@@ -386,7 +386,7 @@ public final class SGEngine
 	{
 		guard isPaused else { return }
 		isPaused = false
-		SGSoundManager.resumeAll()
+		services.audio.resumeAll()
 		loop.reset()
 		touchScreen.reset()
 		input.reset()

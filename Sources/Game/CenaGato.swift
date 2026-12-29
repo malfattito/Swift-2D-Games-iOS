@@ -53,6 +53,11 @@ final class CenaGato: SGLevel
 		return GatoAssets.todas
 	}
 
+	override func preloadSounds() -> [URL]
+	{
+		return ["toc", "click", "hit", "boom"].map { Resources.sound($0, "wav") }
+	}
+
 	override func initScene()
 	{
 		setBackgroundColor(SGColor(argb: 0xFF7EC8F0))

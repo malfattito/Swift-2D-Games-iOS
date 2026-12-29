@@ -94,7 +94,9 @@ public final class SGGameHost
 			},
 			center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main)
 			{
-				[weak self] _ in self?.engine.services.assets.purgeUnreferenced()
+				[weak self] _ in
+				self?.engine.services.assets.purgeUnreferenced()
+				self?.engine.services.audio.purgePreloaded()
 			}
 		]
 	}

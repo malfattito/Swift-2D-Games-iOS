@@ -47,6 +47,11 @@ open class SGLevel
 	//Imagens a decodificar fora da thread principal antes de entrar; a cena
 	//anterior segue rodando e o motor mostra a barra de carregamento
 	open func preloadImages() -> [URL] { return [] }
+	//E os sons (e as trilhas sem emenda), decodificados na mesma espera e
+	//seguros enquanto a cena vive. Uma musica comum toca direto do arquivo e
+	//nao precisa disto.
+	open func preloadSounds() -> [URL] { return [] }
+	open func preloadGaplessMusic() -> [URL] { return [] }
 
 	//Depois de initScene, a cada entrada
 	open func onEnter() {}
@@ -79,11 +84,11 @@ open class SGLevel
 		return service.loadSound(url, voices: voices)
 	}
 
-	public func loadMusic(_ url: URL?) -> SGMusic?
+	public func loadMusic(_ url: URL?, gapless: Bool = false) -> SGMusic?
 	{
 		let service = audio ?? SGAVAudioService.default
 		if let url = url { ownedMusics.append(url) }
-		return service.loadMusic(url)
+		return service.loadMusic(url, gapless: gapless)
 	}
 
 	//Um passo fixo da cena, na ordem: agendador, tweens, logica, sprites e nos

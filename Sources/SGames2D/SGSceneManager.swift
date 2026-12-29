@@ -217,33 +217,53 @@ public final class SGSceneManager
 	{
 		let assets = engine.services.assets
 		let urls = p.level.preloadImages().filter { assets.texture($0) == nil }
-		p.total = urls.count
+		let sounds = p.level.preloadSounds() + p.level.preloadGaplessMusic()
+		p.total = urls.count + sounds.count
 
-		guard !urls.isEmpty else
+		guard p.total > 0 else
 		{
 			p.ready = true
 			return
 		}
 
-		//O servico decodifica fora da thread principal e entrega na principal
-		assets.preload(urls, progress: { [weak self] loaded, _ in
-			p.loaded = loaded
+		//Os servicos decodificam fora da thread principal e entregam nela;
+		//imagens e sons ao mesmo tempo, e a cena espera os dois
+		var images = 0
+		var decoded = 0
+		var waiting = 2
+		let report =
+		{
+			[weak self] in
+			p.loaded = images + decoded
 			if let self = self { self.onLoadProgress?(self.loadProgress) }
-		}, completion: {
-			p.ready = true
-		})
+		}
+		let finish =
+		{
+			waiting -= 1
+			if waiting == 0 { p.ready = true }
+		}
+
+		assets.preload(urls, progress: { loaded, _ in images = loaded; report() }, completion: finish)
+		engine.services.audio.preload(sounds, progress: { decoded = $0; report() }, completion: finish)
 	}
 
 	//A cena segura uma referencia por imagem do seu manifesto enquanto esta
 	//viva; ao sair, solta (o servico so descarta o que ninguem segura)
 	private func retainAssets(_ level: SGLevel)
 	{
+		let audio = engine.services.audio
 		for url in level.preloadImages() { engine.services.assets.retain(url) }
+		for url in level.preloadSounds() { _ = audio.loadSound(url) }
+		for url in level.preloadGaplessMusic() { _ = audio.loadMusic(url, gapless: true) }
+		audio.purgePreloaded()
 	}
 
 	private func releaseAssets(_ level: SGLevel)
 	{
+		let audio = engine.services.audio
 		for url in level.preloadImages() { engine.services.assets.release(url) }
+		for url in level.preloadSounds() { audio.releaseSound(url) }
+		for url in level.preloadGaplessMusic() { audio.releaseMusic(url) }
 	}
 
 	//Mudou o tier de qualidade: a cena corrente e as empilhadas ouvem
@@ -284,6 +304,10 @@ public final class SGSceneManager
 
 		let leaving = current
 
+		//A nova segura antes de a velha soltar: o que as duas usam fica na
+		//memoria em vez de ser descartado e lido de novo no meio da troca
+		retainAssets(p.level)
+
 		switch p.mode
 		{
 		case .replace:
@@ -316,7 +340,6 @@ public final class SGSceneManager
 		//Teclas ainda seguradas da cena anterior nao disparam na nova
 		engine.input.suppressHeldKeys()
 
-		retainAssets(p.level)
 		p.level.initScene()
 		p.level.onEnter()
 		switchCount += 1

@@ -46,6 +46,11 @@ final class CenaMenu: SGLevel
 		return [Resources.image("mira")]
 	}
 
+	override func preloadSounds() -> [URL]
+	{
+		return ["click", "toc"].map { Resources.sound($0, "wav") }
+	}
+
 	override func initScene()
 	{
 		//FUNDO VERDE ESCURO

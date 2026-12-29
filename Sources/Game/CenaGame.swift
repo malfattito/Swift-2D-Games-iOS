@@ -67,6 +67,11 @@ final class CenaGame: SGLevel
 			.map { Resources.image($0) } + [Resources.image("lay_level", "bmp")]
 	}
 
+	override func preloadSounds() -> [URL]
+	{
+		return ["engine", "SHOT", "boom", "hit", "click"].map { Resources.sound($0, "wav") }
+	}
+
 	override func initScene()
 	{
 		//REINICIA OS ATRIBUTOS PARA O INICIO DE UM NOVO JOGO

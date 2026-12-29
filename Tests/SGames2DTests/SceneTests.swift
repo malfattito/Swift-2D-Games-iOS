@@ -312,7 +312,8 @@ final class SceneTests: XCTestCase
 		XCTAssertEqual(sprite.transform.position, SGVector2D(10, 20))
 		XCTAssertEqual(sprite.scale, SGVector2D(2, 2))
 		XCTAssertEqual(sprite.rotation, 1, accuracy: 1e-9)
-		XCTAssertTrue(sprite is SGNode)
+		let node: SGNode = sprite
+		XCTAssertEqual(node.position, sprite.position)
 	}
 
 	// ---- tweens -------------------------------------------------------------------

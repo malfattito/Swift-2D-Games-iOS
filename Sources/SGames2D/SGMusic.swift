@@ -1,6 +1,11 @@
 /***********************************************************************
 *Name: SGMusic
-*Description: streamed music track (MP3), iOS AVAudioPlayer-shaped API
+*Description: a music track. Streamed from the file by default; gapless,
+*             it is decoded whole into memory and repeated by the mixer,
+*             which joins the last sample to the first: a streaming player
+*             leaves a hole at the seam of a short loop. Gapless costs some
+*             10 MB a minute, so it is for the twenty seconds of a menu
+*             theme, not for a soundtrack.
 *Author: Silvano Malfatti
 *Date: 01/05/20
 ************************************************************************/
@@ -17,12 +22,20 @@ public final class SGMusic
 	private let musicName: String
 	private var player: AVAudioPlayer?
 	private var pausedBySystem = false
+
+	//Sem emenda: as amostras, o misturador e a voz que soa agora
+	private var samples: SGAudioSamples?
+	private let mixer: SGAudioMixer?
+	private var voice: UInt64 = 0
+	private var isHeld = false
+	private var repeats = 0
+
 	private var volume: Float = 1
 
 	//Volume geral do servico, multiplicado pelo da musica
 	public var mainVolume: Float = 1
 	{
-		didSet { player?.volume = volume * mainVolume }
+		didSet { applyVolume() }
 	}
 
 	public private(set) var isValid = true
@@ -36,6 +49,19 @@ public final class SGMusic
 	{
 		musicName = url.path
 		self.player = player
+		mixer = nil
+	}
+
+	private init(url: URL, samples: SGAudioSamples, mixer: SGAudioMixer)
+	{
+		musicName = url.path
+		self.samples = samples
+		self.mixer = mixer
+	}
+
+	deinit
+	{
+		mixer?.stopVoice(voice)
 	}
 
 	/***********************************************************
@@ -55,15 +81,38 @@ public final class SGMusic
 		return SGMusic(url: url, player: player)
 	}
 
+	//A mesma trilha tocada pela memoria, sem emenda no laco
+	static func gapless(_ url: URL, mixer: SGAudioMixer, samples: SGAudioSamples? = nil) -> SGMusic?
+	{
+		guard let samples = samples ?? SGAudioSamples.decode(url) else { return nil }
+		mixer.warmUp()
+		return SGMusic(url: url, samples: samples, mixer: mixer)
+	}
+
+	public var isGapless: Bool { return mixer != nil }
+
+	private func applyVolume()
+	{
+		player?.volume = volume * mainVolume
+		mixer?.setVoice(voice, level: volume * mainVolume, pan: 0)
+	}
+
 	public func getMusicName() -> String { return musicName }
 
-	public func setNumberOfLoops(_ loops: Int) { player?.numberOfLoops = loops }
-	public func getNumberOfLoops() -> Int { return player?.numberOfLoops ?? 0 }
+	//-1 repete para sempre, 0 toca uma vez
+	public func setNumberOfLoops(_ loops: Int)
+	{
+		repeats = loops
+		player?.numberOfLoops = loops
+		mixer?.setVoice(voice, repeats: loops)
+	}
+
+	public func getNumberOfLoops() -> Int { return repeats }
 
 	public func setVolume(_ volume: Float)
 	{
 		self.volume = min(1, max(0, volume))
-		player?.volume = self.volume * mainVolume
+		applyVolume()
 	}
 
 	public func getVolume() -> Float { return volume }
@@ -103,31 +152,57 @@ public final class SGMusic
 	{
 		stop()
 		player = nil
+		samples = nil
 		isValid = false
 	}
 
-	public func isPlaying() -> Bool { return player?.isPlaying ?? false }
+	public func isPlaying() -> Bool
+	{
+		return player?.isPlaying ?? mixer?.isPlaying(voice) ?? false
+	}
 
+	//Do comeco, sempre
 	public func play()
 	{
 		player?.currentTime = 0
 		player?.play()
+
+		guard let mixer = mixer, let samples = samples else { return }
+		mixer.stopVoice(voice)
+		isHeld = false
+		voice = mixer.start(samples, .init(owner: ObjectIdentifier(self), level: volume * mainVolume, repeats: repeats, detached: true))
 	}
 
 	public func stop()
 	{
 		player?.stop()
 		player?.currentTime = 0
+		mixer?.stopVoice(voice)
 	}
 
-	public func pause() { player?.pause() }
+	public func pause()
+	{
+		player?.pause()
+		mixer?.setVoice(voice, paused: true)
+		isHeld = true
+	}
+
+	//Continua de onde pause() deixou
+	public func resume()
+	{
+		guard isHeld else { return }
+		isHeld = false
+		player?.play()
+		mixer?.setVoice(voice, paused: false)
+	}
 
 	//Pausa/retoma pelo motor (segundo plano, interrupcao): so volta a tocar o
 	//que estava tocando quando pausou
 	func pauseIfPlaying()
 	{
-		guard let player = player, player.isPlaying else { return }
-		player.pause()
+		guard isPlaying() else { return }
+		player?.pause()
+		mixer?.setVoice(voice, paused: true)
 		pausedBySystem = true
 	}
 
@@ -135,6 +210,14 @@ public final class SGMusic
 	{
 		guard pausedBySystem else { return }
 		pausedBySystem = false
-		if play { player?.play() }
+		if play
+		{
+			player?.play()
+			mixer?.setVoice(voice, paused: false)
+		}
+		else
+		{
+			mixer?.stopVoice(voice)
+		}
 	}
 }
