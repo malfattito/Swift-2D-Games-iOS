@@ -45,5 +45,4 @@ jobs:
       - name: Compilacao tvOS (SwiftPM contra o SDK de aparelho)
         run: |
           SDK=$(xcrun --sdk appletvos --show-sdk-path)
-          swift build -Xswiftc -sdk -Xswiftc "$SDK" -Xswiftc -target -Xswiftc arm64-apple-tvos15.0 \
-            --scratch-path .build-tvos
+          swift build --sdk "$SDK" --triple arm64-apple-tvos15.0 --scratch-path .build-tvos

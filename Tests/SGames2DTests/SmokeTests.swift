@@ -53,6 +53,7 @@ final class SmokeTests: XCTestCase
 	{
 		let engine = makeEngine()
 		engine.setCurrentLevel(Cena.menu.rawValue)
+		awaitLoading(engine)
 		engine.stepOnce()
 
 		//Um toque no primeiro item do menu ("Shooter Vertical") no proximo quadro

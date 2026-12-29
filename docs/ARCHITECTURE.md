@@ -23,7 +23,8 @@ hosts novos (tvOS, macOS unificado) sem tocar no motor. Espelha o
 
 ```
 CADisplayLink (SGDisplayLinkDriver, thread principal, 60 ou 120 Hz)
-  → engine.tick(dt real desde o último quadro)      dt limitado a 0,25 s
+  → engine.tick(dt real desde o último quadro)      dt limitado a 0,25 s (um passo,
+                                                     no quadro seguinte à troca de cena)
     windowManager.applyPendingResolution()          tamanho novo da view, entre quadros
     loop.advance(dt) { step }                        0..maxUpdatesPerFrame passos de
                                                      fixedDeltaTime (1/60; o jogo usa 1/30)
@@ -75,7 +76,7 @@ tela: lógica a 30 Hz, movimento a 60 ou 120 fps.
 SGGameHost (iOS/tvOS)        SGGameHostMac (macOS)
   SGSurfaceView (UIKit)        SGSurfaceViewMac (AppKit, flipped)
   toque/gestos → SGTouchScreen mouse → SGTouchScreen, teclado → SGInputState
-  SGDisplayLinkDriver          SGDisplayLinkDriver (Timer 60 Hz)
+  SGDisplayLinkDriver          SGDisplayLinkDriver (link da view; Timer no macOS 13)
   SGMotionDriver + SGTilt      —
   SGGameControllerDriver       SGGameControllerDriver
   SGUIKitHaptics               —
@@ -110,10 +111,12 @@ alvo offscreen.
 ```
 SGEngineServices (injetado)      padrões
   assets: SGAssetService         SGImageAssetService   cache + refcount + preload + purge
-  audio: SGAudioService          SGAVAudioService      handles por caminho + refcount + fades
+  audio: SGAudioService          SGAVAudioService      handles por caminho + refcount + preload + fades,
+                                                      sobre o SGAudioMixer
   storage: SGKeyValueStore       SGUserDefaultsStore   namespace
   haptics: SGHaptics             SGNoopHaptics (host: SGUIKitHaptics)
   clock: SGClock                 SGSystemClock
+  sensors: SGSensorService       SGNoopSensors (host iOS: SGCoreMotionSensors)
 ```
 
 Ciclo de vida dos assets: o gerenciador de cenas retém o manifesto
@@ -182,7 +185,9 @@ e insets do aparelho). Câmera: posição, zoom, rotação, limites, `lookAt`,
 
 ## Threads
 
-Não há mais thread do laço nem locks no core. Motor, cenas, superfície,
+Não há mais thread do laço. O único lock do core é o do `SGAudioMixer`, entre
+a thread principal e a de áudio, que soma as vozes; a saída abre e fecha numa
+fila própria. Motor, cenas, superfície,
 gestos, CoreMotion (fila principal) e a notificação de interrupção de áudio
 rodam todos na thread principal; `SGSurfaceView.present` é chamado
 diretamente por `presentFrame`. O `SGClock` injetável (`SGSystemClock`,
@@ -219,8 +224,7 @@ um PNG por cena.
   (ou o equivalente) num alvo host novo; o core não muda.
 - Nova cena: subclasse de `SGLevel`, registrada em `GameEntry.registerScenes`
   na ordem do `enum Cena`.
-- Nova projeção de tiles: subclasse de `SGLayer` (Fase 6 unifica em
-  `SGTileProjection`).
+- Nova projeção de tiles: subclasse de `SGTileProjection`.
 
 ## Plano
 

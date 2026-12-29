@@ -3,7 +3,7 @@ import PackageDescription
 
 // Tres camadas, com a regra de dependencia guardada por tool/check_core_imports.sh:
 //   SGames2D      core portavel: Foundation, CoreGraphics, CoreText, ImageIO,
-//                 AVFoundation (players). NUNCA UIKit/AppKit/CoreMotion/Metal.
+//                 AVFoundation (som). NUNCA UIKit/AppKit/CoreMotion/Metal.
 //   SGames2DHost  host Apple: UIView + CALayer + gestos (iOS), sessao de audio,
 //                 driver de CoreMotion. Guardado por #if os(...), compila vazio
 //                 no macOS.
@@ -12,7 +12,7 @@ import PackageDescription
 // gerado pelo XcodeGen (project.yml), pois o SwiftPM nao produz um .app iOS.
 let package = Package(
 	name: "2D-Games-Swift-iOS",
-	platforms: [.macOS(.v13), .iOS(.v15)],
+	platforms: [.macOS(.v13), .iOS(.v15), .tvOS(.v15)],
 	targets: [
 		.target(
 			name: "SGames2D"

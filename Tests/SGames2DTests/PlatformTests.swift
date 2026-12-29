@@ -131,6 +131,7 @@ final class PlatformTests: XCTestCase
 		XCTAssertTrue(host.engine.input.capabilities.hasKeyboard)
 
 		//Um passo: o menu desenha
+		awaitLoading(host.engine)
 		host.engine.stepOnce()
 		XCTAssertNotNil(host.engine.windowManager?.currentImage())
 		XCTAssertEqual(host.engine.viewport.scale, 360.0 / 1080.0, accuracy: 1e-9)

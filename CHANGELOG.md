@@ -3,6 +3,44 @@
 Formato inspirado no CHANGELOG do motor Dart (`dgames2d`). Versões seguem o
 plano em `../2D-Games-Swift-iOS/PLANO_DE_MELHORIA.md`.
 
+## 2.2.0 — Paridade com os motores Dart e Java
+
+- **Som pelo misturador do motor** (`SGAudioMixer`): uma saída só do
+  `AVAudioEngine`, aberta fora da thread do jogo, e as vozes somadas na thread
+  de áudio. `play()`, `loop()` e `stop()` só mexem numa lista; antes, com um
+  `AVAudioPlayer` por cópia, uma rajada de tiros segurava o quadro por até
+  60 ms. Laços emendam a última amostra na primeira; parar e mudar de volume
+  têm rampa, sem estalo.
+- `SGVoice` (`playVoice`/`loopVoice`): uma cópia com volume, lado e tom
+  próprios, para som posicional. `SGSoundEffect` ganha `setRate`, `isPlaying`,
+  `duration`.
+- `loadMusic(_:gapless:)`: trilha curta sem buraco na emenda, tocada da
+  memória. `SGMusic.resume()`. Volumes gerais `effectsVolume` e `musicVolume`.
+- `preloadSounds()` e `preloadGaplessMusic()` no manifesto da cena:
+  decodificados fora da thread principal junto com as imagens. Na troca, a
+  cena nova segura seus assets antes de a velha soltar os dela.
+- **Sensores** (`engine.sensors`): o contrato do motor Dart, com leituras
+  congeladas por quadro, permissão, atitude e bússola. No iOS,
+  `SGCoreMotionSensors`; nos testes, `SGFakeSensors`. Sem localização nem
+  batimento cardíaco, de propósito.
+- **Câmera que se antecipa**: `follow(_:smoothing:velocity:lead:)` com
+  `SGCamera.steadyLead`; a cidade top-down usa.
+- `SGTileLayer.groundPainter`: pintura sobre o chão e sob prédios e atores.
+- `SGObb` (caixa girada, com o menor deslocamento que separa),
+  `SGParallaxBehavior`, `SGPatrolBehavior`.
+- `SGSprite`: `tint`, `flipX`/`flipY`, `collideCircle`, `orientedBounds`,
+  `collides(with:)` contra uma camada. `SGTextStyle.letterSpacing`.
+  `SGInputSnapshot.text` e `anyKeyJustPressed`.
+- O primeiro intervalo de uma cena vale no máximo um passo: a carga dela não
+  adianta mais as animações.
+- macOS 14 em diante: o `SGDisplayLinkDriver` segue a tela da view; o `Timer`
+  fica para o macOS 13.
+- CI: três erros do SwiftLint corrigidos; o passo de tvOS usa `--sdk` e
+  `--triple`, e o pacote declara tvOS 15.
+- **Compatibilidade**: `SGRenderer.drawImage` ganhou `tint`, e
+  `SGAudioService` ganhou requisitos; quem implementa esses protocolos precisa
+  acrescentá-los. Quem só os usa não muda nada.
+
 ## 2.1.0 — Amostra: menu e quatro modalidades (acelerômetro + toque)
 
 - O app vira a amostra do `example/` do motor Dart: menu de texto

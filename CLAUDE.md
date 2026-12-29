@@ -110,7 +110,7 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   em `MetalTests` renderizam offscreen e leem pixels (pulam sem GPU). O
   `swift test` headless continua no CoreGraphics.
 - **Serviços (Fase 7):** `engine.services` (`SGEngineServices`: `assets`,
-  `audio`, `storage`, `haptics`, `clock`) é injetado em `SGEngine(services:)`.
+  `audio`, `storage`, `haptics`, `clock`, `sensors`) é injetado em `SGEngine(services:)`.
   Nas cenas use `loadSound`/`loadMusic` (referência solta em `free()`),
   `storage` para persistir, `quality`/`onQualityChanged` para o tier.
   `SGImageManager` e `SGSoundManager` são só fachadas dos serviços padrão:
@@ -119,6 +119,23 @@ desktop `../Swift-2D-Games-Desktop`. O motor é cross-platform: quase todo o có
   aviso de memória. O governador cai por orçamento estourado (3 s), sobe
   devagar (20 s), não repete um upgrade que falhou, e é limitado pelo estado
   térmico e pelo modo de baixo consumo (`ProcessInfo`).
+
+- **Som:** tudo que é efeito passa pelo `SGAudioMixer`, que soma as vozes na
+  thread de áudio e tem uma saída só, aberta numa fila própria. **Não crie
+  `AVAudioPlayer` para efeito**: começar um custa até 60 ms na thread do jogo.
+  `render()` não aloca nem toca em objeto, e o lock dele é curto: nada lento
+  entra ali. `SGAudioMixer(usesDevice: false)` ouve sem placa (`AudioTests`);
+  `SG_AUDIO=off` desliga a saída. Música comum toca do arquivo pelo
+  `SGMusic`; `gapless: true` é para laços curtos, ~10 MB por minuto, e pede
+  WAV ou CAF, porque o MP3 traz silêncio nas pontas.
+- **Sensores:** `engine.sensors` (`SGSensorState`) é o contrato do motor Dart,
+  em unidades e sinais do Android. `SGTilt` e `SGShakeDetector` continuam
+  lendo `engine.accelerometer`, em g. Pressão e passos só aparecem se o
+  Info.plist tiver `NSMotionUsageDescription`. Nada disso foi conferido num
+  aparelho: o simulador não tem sensores.
+- **Paridade:** um recurso novo no motor Dart ou no Java pede a pergunta se
+  cabe aqui. Ficaram de fora, medidos: descartar paredes antes do clip (o
+  Swift já não as visita) e recortá-las na CPU (menos desenhos, mesmo tempo).
 
 ## Resolução de design 1920x1080 (Fase 3)
 - As cenas são escritas em **unidades de design**, 1920x1080 por padrão
